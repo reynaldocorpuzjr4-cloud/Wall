@@ -42,7 +42,7 @@ import {
   adminToggleUserSuspension,
   adminUpdatePost,
 } from '../lib/firestoreService.ts';
-import { googleAuthProvider, auth, signInWithPopup } from '../lib/firebase.ts';
+import { auth, signOut } from '../lib/firebase.ts';
 import { formatExactDate } from '../lib/safety.ts';
 import type {
   AuditLog,
@@ -252,16 +252,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               Restricted Admin Portal
             </h1>
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-              Public registration as an administrator is disabled. Sign in with the authorized Owner Google account or an assigned Moderator account.
+              Public registration as an administrator is disabled. Sign in with an authorized Admin or assigned Moderator email account.
             </p>
           </div>
           <div className="space-y-2.5 pt-2">
             <button
               type="button"
-              onClick={() => signInWithPopup(auth, googleAuthProvider)}
+              onClick={() => signOut(auth)}
               className="w-full rounded-xl bg-[#0A192F] dark:bg-amber-400 px-5 py-3 text-sm font-bold text-white dark:text-slate-950 hover:opacity-90 cursor-pointer"
             >
-              Sign In with Authorized Admin Account
+              Switch Account (Sign Out)
             </button>
             <button
               type="button"

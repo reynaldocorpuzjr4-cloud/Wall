@@ -1,14 +1,11 @@
 import React, { useState } from 'react';
-import type { User } from 'firebase/auth';
 import {
   ArrowRight,
   CheckCircle2,
   Eye,
   EyeOff,
   KeyRound,
-  Mail,
   Moon,
-  RefreshCw,
   Shield,
   Sun,
   Zap,
@@ -16,30 +13,23 @@ import {
 import {
   auth,
   createUserWithEmailAndPassword,
-  googleAuthProvider,
-  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
 } from '../lib/firebase.ts';
+import heroCampusImg from '../assets/images/ee_hero_campus_1797082167289.jpg';
 import { LegalPages } from './LegalPages.tsx';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
 
 type AuthMode = 'welcome' | 'signin' | 'signup' | 'forgot';
 
 interface AuthScreenProps {
-  unverifiedUser: User | null;
   darkMode: boolean;
   onToggleDarkMode: () => void;
-  onRefreshVerification: () => Promise<void>;
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({
-  unverifiedUser,
   darkMode,
   onToggleDarkMode,
-  onRefreshVerification,
 }) => {
   const [mode, setMode] = useState<AuthMode>('welcome');
   const [legalView, setLegalView] = useState<'privacy-policy' | 'community-guidelines' | 'about' | null>(null);
@@ -58,92 +48,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       </div>
     );
   }
-
-  // Email verification gate for newly registered email/password accounts
-  if (unverifiedUser && !unverifiedUser.emailVerified) {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-[#071122] flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 space-y-5 shadow-sm">
-          <div className="w-12 h-12 rounded-xl bg-[#0A192F] text-amber-400 flex items-center justify-center">
-            <Mail className="w-6 h-6" />
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Verify Your Email Address</h2>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-              We sent a verification link to <strong>{unverifiedUser.email}</strong>. Please open your inbox and click the link before setting up your EE FREEDOM WALL profile.
-            </p>
-          </div>
-          {infoMsg && (
-            <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 px-4 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
-              {infoMsg}
-            </div>
-          )}
-          {error && (
-            <div className="rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
-              {error}
-            </div>
-          )}
-          <div className="space-y-2.5">
-            <button
-              type="button"
-              onClick={async () => {
-                setLoading(true);
-                setError('');
-                try {
-                  await onRefreshVerification();
-                } catch {
-                  setError('Verification check failed. Please make sure you clicked the link in your email.');
-                } finally {
-                  setLoading(false);
-                }
-              }}
-              disabled={loading}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-4 py-3 text-sm font-semibold text-white dark:text-slate-950 hover:opacity-90 transition cursor-pointer"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              I&apos;ve Verified My Email — Continue
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                setError('');
-                setInfoMsg('');
-                try {
-                  await sendEmailVerification(unverifiedUser);
-                  setInfoMsg('Verification email resent! Check your spam or promotions folder as well.');
-                } catch (err) {
-                  setError(err instanceof Error ? err.message : 'Unable to resend verification email.');
-                }
-              }}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-            >
-              Resend Verification Email
-            </button>
-            <button
-              type="button"
-              onClick={() => signOut(auth)}
-              className="w-full text-xs text-slate-500 hover:text-slate-800 dark:hover:text-white py-2 cursor-pointer"
-            >
-              Sign out and use another account
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const handleGoogleSignIn = async () => {
-    setError('');
-    setInfoMsg('');
-    setLoading(true);
-    try {
-      await signInWithPopup(auth, googleAuthProvider);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Google authentication failed.');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -181,9 +85,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     setLoading(true);
     try {
       if (mode === 'signup') {
-        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        await sendEmailVerification(cred.user);
-        setInfoMsg('Account created! Please check your email to verify your address.');
+        await createUserWithEmailAndPassword(auth, email.trim(), password);
       } else {
         await signInWithEmailAndPassword(auth, email.trim(), password);
       }
@@ -195,18 +97,22 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   function friendlyAuthError(err: unknown): string {
+    const code = (err as { code?: string })?.code || '';
     const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes('operation-not-allowed')) {
-      return 'Email/Password sign-in is not yet enabled in Firebase Console (Authentication → Sign-in method → Email/Password). You can sign in immediately using Continue with Google.';
+    if (code === 'auth/operation-not-allowed' || msg.includes('operation-not-allowed')) {
+      return 'Email/Password sign-in is not yet enabled in Firebase Console (Authentication → Sign-in method → Email/Password → Enable). Please enable it first.';
     }
-    if (msg.includes('invalid-credential') || msg.includes('wrong-password')) {
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || msg.includes('invalid-credential') || msg.includes('wrong-password')) {
       return 'Incorrect email or password. Please try again.';
     }
-    if (msg.includes('email-already-in-use')) {
+    if (code === 'auth/email-already-in-use' || msg.includes('email-already-in-use')) {
       return 'An account with this email already exists. Try signing in instead.';
     }
-    if (msg.includes('user-not-found')) {
+    if (code === 'auth/user-not-found' || msg.includes('user-not-found')) {
       return 'No account found with that email address.';
+    }
+    if (code === 'auth/invalid-email' || msg.includes('invalid-email')) {
+      return 'Please enter a valid email address.';
     }
     return msg;
   }
@@ -216,7 +122,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       {/* Clean 3-Zone Top Bar */}
       <header className="flex items-center justify-between gap-6 px-4 sm:px-8 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0A192F]">
         <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
-          <img src="/Wall/icon.svg" alt="EE Freedom Wall logo" className="w-8 h-8 rounded-lg" />
+          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EE Freedom Wall logo" className="w-8 h-8 rounded-lg" />
           <span className="font-display text-lg font-extrabold tracking-tight text-[#0A192F] dark:text-white">
             EE FREEDOM WALL
           </span>
@@ -251,7 +157,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         <div className="lg:col-span-7 flex flex-col justify-between rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-[#0A192F] text-white">
           <div className="relative h-64 sm:h-80 overflow-hidden">
             <img
-              src="/Wall/src/assets/images/ee_hero_campus_1797082167289.jpg"
+              src={heroCampusImg}
               alt="Electrical Engineering laboratory and student lounge"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
@@ -282,7 +188,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <Shield className="w-5 h-5 text-amber-400 mb-2" />
               <h3 className="text-sm font-bold text-white">No Anonymous Trolling</h3>
               <p className="mt-1 text-xs text-slate-300 leading-relaxed">
-                Every post and comment carries a verified public username while keeping your real name private.
+                Every post and comment carries a registered public username while keeping your real name private.
               </p>
             </div>
             <div>
@@ -305,9 +211,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               {mode === 'forgot' && 'Reset Password'}
             </h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              {mode === 'welcome' && 'Authenticate to access the Freedom Wall, react, and publish with your public username.'}
+              {mode === 'welcome' && 'Sign in or create an account to access the Freedom Wall, react, and publish with your public username.'}
               {mode === 'signin' && 'Welcome back! Enter your registered email and password.'}
-              {mode === 'signup' && 'Register with your email to start your 5-step EE profile setup.'}
+              {mode === 'signup' && 'Create your account with email and password to start your 5-step EE profile setup.'}
               {mode === 'forgot' && 'Enter your email address to receive a password reset link.'}
             </p>
           </div>
@@ -328,37 +234,27 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <div className="space-y-3">
               <button
                 type="button"
-                onClick={handleGoogleSignIn}
-                disabled={loading}
-                className="w-full inline-flex items-center justify-center gap-3 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-5 py-3.5 text-sm font-semibold text-white dark:text-slate-950 hover:opacity-90 transition cursor-pointer"
-              >
-                <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="currentColor" d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81z" />
-                </svg>
-                1. Continue with Google
-              </button>
-
-              <button
-                type="button"
                 onClick={() => {
                   setError('');
+                  setInfoMsg('');
                   setMode('signin');
                 }}
-                className="w-full inline-flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-5 py-3.5 text-sm font-semibold text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
+                className="w-full inline-flex items-center justify-between rounded-xl bg-[#0A192F] dark:bg-amber-400 px-5 py-3.5 text-sm font-semibold text-white dark:text-slate-950 hover:opacity-90 transition cursor-pointer"
               >
-                <span>2. Sign In with Email</span>
-                <ArrowRight className="w-4 h-4 text-slate-400" />
+                <span>Sign In</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
 
               <button
                 type="button"
                 onClick={() => {
                   setError('');
+                  setInfoMsg('');
                   setMode('signup');
                 }}
                 className="w-full inline-flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-5 py-3.5 text-sm font-semibold text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
               >
-                <span>3. Create an Account</span>
+                <span>Create an Account</span>
                 <ArrowRight className="w-4 h-4 text-slate-400" />
               </button>
             </div>
@@ -366,14 +262,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <form onSubmit={handleEmailAuth} className="space-y-4">
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Gmail / Email Address
+                  Email Address
                 </label>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="student@gmail.com"
+                  placeholder="student@example.com"
                   className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
                 />
               </div>
@@ -448,24 +344,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     : mode === 'signup'
                       ? 'Create Account'
                       : 'Send Reset Link'}
-              </button>
-
-              <div className="relative py-1">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-200 dark:border-slate-800" />
-                </div>
-                <div className="relative flex justify-center text-xs">
-                  <span className="bg-white dark:bg-slate-900 px-2 text-slate-400">or</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={loading}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
-              >
-                Continue with Google
               </button>
 
               <div className="flex items-center justify-between text-xs text-slate-500 pt-1">

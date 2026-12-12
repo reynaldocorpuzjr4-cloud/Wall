@@ -6,8 +6,9 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const basePath = process.env.GITHUB_ACTIONS ? '/Wall/' : '/';
   return {
-    base: '/Wall/',
+    base: basePath,
     plugins: [
       react(),
       tailwindcss(),
@@ -15,15 +16,15 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
-          id: '/Wall/',
+          id: basePath,
           name: 'EE FREEDOM WALL',
           short_name: 'EE Wall',
           description: 'Your voice. Your thoughts. Your freedom. Electrical Engineering student social community.',
           theme_color: '#0A192F',
           background_color: '#0A192F',
           display: 'standalone',
-          start_url: '/Wall/',
-          scope: '/Wall/',
+          start_url: basePath,
+          scope: basePath,
           icons: [
             {
               src: 'pwa-192x192.png',
@@ -48,6 +49,7 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          navigateFallbackDenylist: [/^\/__/, /^\/api/],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -80,8 +82,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       {

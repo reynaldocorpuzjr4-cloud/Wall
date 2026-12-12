@@ -130,7 +130,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
     try {
       const profile = await completeUserRegistration({
         uid: firebaseUser.uid,
-        email: firebaseUser.email || '',
+        email: firebaseUser.email || firebaseUser.providerData?.[0]?.email || '',
         firstName,
         middleName,
         lastName,
@@ -162,7 +162,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <img src="/icon.svg" alt="EE Freedom Wall" className="w-8 h-8 rounded-lg" />
+            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EE Freedom Wall" className="w-8 h-8 rounded-lg" />
             <div>
               <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
                 Complete Your EE Identity
@@ -279,7 +279,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
               <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 px-4 py-3 flex items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
                 <Lock className="w-4 h-4 text-amber-500 shrink-0" />
                 <span>
-                  Verified Email: <strong>{firebaseUser.email}</strong> (Stored privately; protected under RA 10173).
+                  Account Email: <strong>{firebaseUser.email || firebaseUser.providerData?.[0]?.email || 'Registered Account'}</strong> (Stored privately; protected under RA 10173).
                 </span>
               </div>
             </div>
@@ -365,7 +365,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
                   Step 4 — Create Your Public Username
                 </h2>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  This unique handle appears alongside your animated avatar on every post and comment. Keep it separate from your real name and Gmail address.
+                  This unique handle appears alongside your animated avatar on every post and comment. Keep it separate from your real name and email address.
                 </p>
               </div>
 
@@ -470,7 +470,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
                     {firstName} {middleName ? `${middleName} ` : ''}{lastName}
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
-                    Email: {firebaseUser.email}
+                    Email: {firebaseUser.email || firebaseUser.providerData?.[0]?.email || 'Verified Account'}
                   </div>
                   <div className="pt-2 flex flex-wrap gap-2">
                     <button

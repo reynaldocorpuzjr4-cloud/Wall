@@ -82,6 +82,7 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
   const [isModerator, setIsModerator] = useState(false);
+  const [sessionError, setSessionError] = useState('');
 
   // App Data State
   const [route, setRoute] = useState<AppRoute>('feed');
@@ -149,7 +150,8 @@ export default function App() {
   const syncUserSession = useCallback(
     async (user: User | null) => {
       setFirebaseUser(user);
-      if (!user || !user.emailVerified) {
+      setSessionError('');
+      if (!user) {
         setProfile(null);
         setIsAdmin(false);
         setIsOwner(false);
@@ -176,6 +178,12 @@ export default function App() {
         if (prof) {
           await loadWorkspaceData(user.uid);
         }
+      } catch (err) {
+        setSessionError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load your EE Freedom Wall account. Please check your connection and try again.',
+        );
       } finally {
         setProfileChecked(true);
         setAuthReady(true);
@@ -190,12 +198,6 @@ export default function App() {
     });
     return unsub;
   }, [syncUserSession]);
-
-  const handleRefreshVerification = async () => {
-    if (!auth.currentUser) return;
-    await auth.currentUser.reload();
-    await syncUserSession(auth.currentUser);
-  };
 
   // Filtered & Sorted Feed
   const visiblePosts = useMemo(() => {
@@ -260,10 +262,10 @@ export default function App() {
   };
 
   // Loading Boot Gate
-  if (!authReady || (firebaseUser && firebaseUser.emailVerified && !profileChecked)) {
+  if (!authReady || (firebaseUser && !profileChecked)) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-[#071122] p-6">
-        <img src="/icon.svg" alt="EE Freedom Wall" className="w-12 h-12 rounded-2xl animate-pulse" />
+        <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EE Freedom Wall" className="w-12 h-12 rounded-2xl animate-pulse" />
         <p className="mt-4 text-sm font-semibold text-slate-600 dark:text-slate-300">
           Loading EE FREEDOM WALL...
         </p>
@@ -271,15 +273,41 @@ export default function App() {
     );
   }
 
-  // First-Time Opening — Welcome / Login / Sign-Up / Verification Gate
-  if (!firebaseUser || !firebaseUser.emailVerified) {
+  // Session Load Error Recovery Gate
+  if (sessionError && firebaseUser) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#071122] p-6">
+        <div className="max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center space-y-4">
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Could Not Load Your Session</h1>
+          <p className="text-xs text-slate-600 dark:text-slate-300 break-words">{sessionError}</p>
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => syncUserSession(firebaseUser)}
+              className="flex-1 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-4 py-2.5 text-xs font-bold text-white dark:text-slate-950 cursor-pointer"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => auth.signOut()}
+              className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // First-Time Opening — Welcome / Login / Sign-Up Gate
+  if (!firebaseUser) {
     return (
       <>
         <AuthScreen
-          unverifiedUser={firebaseUser}
           darkMode={darkMode}
           onToggleDarkMode={() => setDarkMode((d) => !d)}
-          onRefreshVerification={handleRefreshVerification}
         />
         <OfflineIndicator />
       </>
@@ -342,7 +370,7 @@ export default function App() {
             }}
             className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <img src="/icon.svg" alt="EE Freedom Wall" className="w-7 h-7 rounded-lg" />
+            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EE Freedom Wall" className="w-7 h-7 rounded-lg" />
             <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-[#0A192F] dark:text-white">
               EE FREEDOM WALL
             </span>

@@ -5,11 +5,11 @@
 2. **PII Isolation**: Real names (`firstName`, `middleName`, `lastName`) and verified email addresses are stored exclusively in `privateUsers/{userId}` and NEVER in `publicProfiles`, `posts`, or `comments`. Only the account owner or an authenticated Admin can read `privateUsers/{userId}`.
 3. **No Self-Assigned Privileges**: Users creating their own `publicProfiles/{userId}` MUST be assigned `roleBadge == 'EE Student'` and `accountStatus == 'active'`. Creating or modifying `admins`, `moderators`, or `systemSettings` is strictly restricted to the bootstrapped Owner / Admins.
 4. **Immutable Audit Trail**: `auditLogs` are append-only by Admins/Moderators and CANNOT be updated or deleted by anyone.
-5. **Verified Identity & Temporal Integrity**: All writes require `request.auth != null` and `request.auth.token.email_verified == true`. All `createdAt` and `updatedAt` timestamps MUST equal `request.time`.
+5. **Authenticated Non-Anonymous Identity & Temporal Integrity**: All writes require `request.auth != null` with a non-anonymous provider. All `createdAt` and `updatedAt` timestamps MUST equal `request.time`.
 6. **Username Uniqueness**: Every `usernames/{usernameLower}` claim maps 1:1 to `request.auth.uid` and cannot be overwritten by another user.
 
 ## 2. The "Dirty Dozen" Attack Payloads (All Must Return PERMISSION_DENIED)
-1. **Unverified Email Write**: Creating a `posts` doc when `request.auth.token.email_verified == false`.
+1. **Anonymous Auth Write**: Creating a `posts` doc when `request.auth.token.firebase.sign_in_provider == 'anonymous'`.
 2. **Author Spoofing**: Creating a `posts` doc where `authorId != request.auth.uid`.
 3. **Self-Privilege Escalation**: Creating `publicProfiles/{uid}` with `roleBadge: "EE Admin"`.
 4. **Shadow Field Injection**: Updating `publicProfiles/{uid}` with extra field `isAdmin: true`.

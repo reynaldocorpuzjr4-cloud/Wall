@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowLeft, BookOpen, Lock, ShieldCheck, Zap } from 'lucide-react';
+import communityWallImg from '../assets/images/ee_community_wall_1797082168251.jpg';
 
 interface LegalPageProps {
   page: 'privacy-policy' | 'community-guidelines' | 'about';
@@ -40,7 +41,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({ page, onBack }) => {
               <strong>Public Information:</strong> Your chosen public username (e.g., <code>@voltageboy</code>), selected or uploaded animated avatar, optional biography, public posts, comments, and community reactions. This information is displayed publicly across EE FREEDOM WALL to ensure accountable student discourse.
             </p>
             <p>
-              <strong>Private Information:</strong> Your verified Gmail/email address, first name, optional middle name, last name, unique account ID, and moderation/security records. Private data is isolated in restricted database collections and is never displayed on public posts, comments, or public profiles.
+              <strong>Private Information:</strong> Your registered email address, first name, optional middle name, last name, unique account ID, and moderation/security records. Private data is isolated in restricted database collections and is never displayed on public posts, comments, or public profiles.
             </p>
           </section>
 
@@ -95,7 +96,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({ page, onBack }) => {
         <article className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-6">
           <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
             <img
-              src="/Wall/src/assets/images/ee_community_wall_1797082168251.jpg"
+              src={communityWallImg}
               alt="Electrical Engineering students collaborating in studio"
               referrerPolicy="no-referrer"
               className="w-full h-56 object-cover"

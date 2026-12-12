@@ -22,6 +22,7 @@ import {
   type PublicProfile,
 } from '../types/index.ts';
 import { AvatarRenderer } from './AvatarRenderer.tsx';
+import announcementHeaderImg from '../assets/images/ee_announcement_header_1797082166508.jpg';
 
 interface NotificationsViewProps {
   notifications: NotificationItem[];
@@ -164,7 +165,7 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
       {/* Official Announcements Hero */}
       <div className="relative overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-[#0A192F] text-white">
         <img
-          src="/Wall/src/assets/images/ee_announcement_header_1797082166508.jpg"
+          src={announcementHeaderImg}
           alt="EE Department Atrium"
           referrerPolicy="no-referrer"
           className="w-full h-44 sm:h-52 object-cover opacity-55"
