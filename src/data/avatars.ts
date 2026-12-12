@@ -110,6 +110,30 @@ export interface AnimatedAvatarSpec {
   blush?: boolean;
 }
 
+export const ADMIN_CROWN_AVATAR_ID = 'ee-admin-crown';
+
+export const ADMIN_CROWN_AVATAR: AnimatedAvatarSpec = {
+  id: ADMIN_CROWN_AVATAR_ID,
+  name: 'Royal EE Crown',
+  style: 'Electrical Engineering',
+  gender: 'Gender-neutral',
+  personality: 'Exclusive Admin Crown — radiant live jewels, rotating circuit halo, and sovereign authority',
+  bgFrom: '#040B1A',
+  bgTo: '#172554',
+  accent: '#FACC15',
+  skin: '#F1C27D',
+  hairStyle: 'sidepart',
+  hairColor: '#0F172A',
+  eyeStyle: 'cyberglow',
+  eyeColor: '#FACC15',
+  expression: 'cool',
+  headwear: 'crown',
+  outfit: 'cape',
+  outfitColor: '#0A192F',
+  prop: 'bolt',
+  animPreset: 'head-bob',
+};
+
 export const AVATAR_STYLE_FILTERS: ('All' | AvatarStyleCategory)[] = [
   'All',
   'Electrical Engineering',
@@ -385,7 +409,7 @@ export const AVATAR_LIBRARY: AnimatedAvatarSpec[] = [
     personality: 'Phasor diagrams and clean vector math specialist',
     bgFrom: '#020617', bgTo: '#172554', accent: '#FDE047', skin: '#CBD5E1',
     hairStyle: 'buzz', hairColor: '#FACC15', eyeStyle: 'visor', eyeColor: '#FDE047',
-    expression: 'cool', headwear: 'crown', outfit: 'cape', outfitColor: '#0A192F',
+    expression: 'cool', headwear: 'visorband', outfit: 'cape', outfitColor: '#0A192F',
     prop: 'holoring', animPreset: 'head-bob',
   },
 
@@ -411,7 +435,7 @@ export const AVATAR_LIBRARY: AnimatedAvatarSpec[] = [
     personality: 'Turns microcontroller firmware into pure magic',
     bgFrom: '#2E1065', bgTo: '#5B21B6', accent: '#38BDF8', skin: '#FFE0BD',
     hairStyle: 'longwave', hairColor: '#A855F7', eyeStyle: 'anime', eyeColor: '#7C3AED',
-    expression: 'serene', headwear: 'crown', outfit: 'cape', outfitColor: '#3B0764',
+    expression: 'serene', headwear: 'halo', outfit: 'cape', outfitColor: '#3B0764',
     prop: 'star', animPreset: 'head-tilt',
   },
   {
@@ -535,11 +559,12 @@ export const AVATAR_LIBRARY: AnimatedAvatarSpec[] = [
     personality: 'Iconic navy-and-gold crest of the EE community',
     bgFrom: '#0A192F', bgTo: '#172554', accent: '#FACC15', skin: '#C68642',
     hairStyle: 'longwave', hairColor: '#0F172A', eyeStyle: 'glasses', eyeColor: '#0F172A',
-    expression: 'cheerful', headwear: 'crown', outfit: 'blazer', outfitColor: '#0A192F',
+    expression: 'cheerful', headwear: 'gradcap', outfit: 'blazer', outfitColor: '#0A192F',
     prop: 'bolt', animPreset: 'head-bob',
   },
 ];
 
 export function getAvatarById(id: string): AnimatedAvatarSpec {
+  if (id === ADMIN_CROWN_AVATAR_ID) return ADMIN_CROWN_AVATAR;
   return AVATAR_LIBRARY.find((a) => a.id === id) || AVATAR_LIBRARY[0];
 }

@@ -10,6 +10,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { ADMIN_CROWN_AVATAR_ID } from '../data/avatars.ts';
 import { auth, signOut, updatePassword } from '../lib/firebase.ts';
 import {
   checkUsernameAvailable,
@@ -30,6 +31,7 @@ import { CustomAvatarUploader } from './CustomAvatarUploader.tsx';
 interface EditProfileAndStudioProps {
   initialTab: 'profile' | 'studio';
   profile: PublicProfile;
+  isAdmin?: boolean;
   reducedMotion: boolean;
   onToggleReducedMotion: () => void;
   onProfileUpdated: (updated: PublicProfile) => void;
@@ -39,6 +41,7 @@ interface EditProfileAndStudioProps {
 export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
   initialTab,
   profile,
+  isAdmin = false,
   reducedMotion,
   onToggleReducedMotion,
   onProfileUpdated,
@@ -133,6 +136,13 @@ export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
       return;
     }
 
+    const nextAvatarType = overrideAvatar ? overrideAvatar.type : avatarType;
+    const nextAvatarId = overrideAvatar ? overrideAvatar.id : avatarId;
+    if (nextAvatarType === 'library' && nextAvatarId === ADMIN_CROWN_AVATAR_ID && !isAdmin) {
+      setErrorMsg('Only an authorized Admin can use the Royal Admin Crown avatar.');
+      return;
+    }
+
     setSaving(true);
     try {
       const updated = await updateOwnProfile({
@@ -140,8 +150,8 @@ export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
         oldUsername: profile.username,
         newUsername: clean,
         bio,
-        avatarType: overrideAvatar ? overrideAvatar.type : avatarType,
-        avatarId: overrideAvatar ? overrideAvatar.id : avatarId,
+        avatarType: nextAvatarType,
+        avatarId: nextAvatarId,
         customAvatarUrl: overrideAvatar ? overrideAvatar.url : customAvatarUrl,
         customAvatarEffect: overrideAvatar ? overrideAvatar.effect : customAvatarEffect,
         firstName,
@@ -149,6 +159,13 @@ export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
         lastName,
         notificationPrefs: prefs,
       });
+      if (isAdmin && typeof window !== 'undefined') {
+        if (nextAvatarType === 'library' && nextAvatarId === ADMIN_CROWN_AVATAR_ID) {
+          localStorage.removeItem(`ee_admin_avatar_manual_${profile.userId}`);
+        } else {
+          localStorage.setItem(`ee_admin_avatar_manual_${profile.userId}`, '1');
+        }
+      }
       onProfileUpdated(updated);
       setStatusMsg('Profile and public identity updated across EE FREEDOM WALL.');
     } catch (err) {
@@ -365,7 +382,9 @@ export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
             </p>
             <AvatarGallery
               selectedAvatarId={avatarId}
+              isAdmin={isAdmin}
               onSelectAvatar={(id) => {
+                if (!isAdmin && id === ADMIN_CROWN_AVATAR_ID) return;
                 setAvatarId(id);
                 setAvatarType('library');
               }}

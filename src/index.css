@@ -8,6 +8,11 @@
     --font-mono: 'JetBrains Mono', monospace;
   }
 
+  html, body {
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     font-family: var(--font-body);
   }
@@ -20,6 +25,22 @@
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Avatar Keyframe Animations (60fps compositor-safe transforms & opacity) */
@@ -57,6 +78,16 @@
   0%, 100% { opacity: 0.85; transform: scale(1) rotate(0deg); }
   35% { opacity: 1; transform: scale(1.12) rotate(6deg); }
   70% { opacity: 0.6; transform: scale(0.94) rotate(-4deg); }
+}
+
+@keyframes ee-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ee-crown-shimmer {
+  0%, 100% { opacity: 0.72; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.12); }
 }
 
 .ee-anim-blink {
@@ -101,6 +132,18 @@
   animation: ee-spark-flicker 1.8s infinite ease-in-out;
 }
 
+.ee-anim-orbit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ee-orbit 14s linear infinite;
+}
+
+.ee-anim-crown-shimmer {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ee-crown-shimmer 2.1s infinite ease-in-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ee-anim-blink,
   .ee-anim-head-bob,
@@ -108,7 +151,9 @@
   .ee-anim-float,
   .ee-anim-glow,
   .ee-anim-scan,
-  .ee-anim-spark {
+  .ee-anim-spark,
+  .ee-anim-orbit,
+  .ee-anim-crown-shimmer {
     animation: none !important;
   }
 }
@@ -119,6 +164,8 @@
 .ee-reduced-motion .ee-anim-float,
 .ee-reduced-motion .ee-anim-glow,
 .ee-reduced-motion .ee-anim-scan,
-.ee-reduced-motion .ee-anim-spark {
+.ee-reduced-motion .ee-anim-spark,
+.ee-reduced-motion .ee-anim-orbit,
+.ee-reduced-motion .ee-anim-crown-shimmer {
   animation: none !important;
 }

@@ -320,6 +320,7 @@ export default function App() {
       <>
         <ProfileSetupWizard
           firebaseUser={firebaseUser}
+          isAdmin={isAdmin}
           onCompleted={async (newProfile) => {
             setProfile(newProfile);
             await loadWorkspaceData(firebaseUser.uid);
@@ -357,10 +358,10 @@ export default function App() {
   const latestPinnedAnnouncement = announcements[0];
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#071122] pb-20 md:pb-10">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#071122] pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:pb-10">
       {/* Strict 3-Zone Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0A192F]/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-6">
+      <header className="sticky top-0 z-30 pt-safe border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0A192F]/95 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-3 sm:gap-6">
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
             type="button"
@@ -368,16 +369,16 @@ export default function App() {
               setSelectedCategoryId('all');
               setRoute('feed');
             }}
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 min-w-0 cursor-pointer"
           >
-            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EE Freedom Wall" className="w-7 h-7 rounded-lg" />
-            <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-[#0A192F] dark:text-white">
+            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EE Freedom Wall" className="w-7 h-7 rounded-lg shrink-0" />
+            <span className="font-display text-sm sm:text-lg font-extrabold tracking-tight text-[#0A192F] dark:text-white truncate">
               EE FREEDOM WALL
             </span>
           </button>
 
           {/* Zone 2: 5 Clean Single-Line Nav Links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
+          <nav className="hidden md:flex items-center gap-4 lg:gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
             {(
               [
                 ['feed', 'Home'],
@@ -403,11 +404,11 @@ export default function App() {
           </nav>
 
           {/* Zone 3: 1 Primary Action CTA */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setRoute('create-post')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-3.5 py-2 text-xs font-bold text-white dark:text-slate-950 hover:opacity-90 transition whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-3 sm:px-3.5 py-2 text-xs font-bold text-white dark:text-slate-950 hover:opacity-90 transition whitespace-nowrap shrink-0 cursor-pointer"
             >
               <PenSquare className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">SHARE YOUR THOUGHTS</span>
@@ -419,8 +420,8 @@ export default function App() {
 
       {/* Workspace Toolbar (Search, Notifications, Theme, PWA Install, Profile, Admin Portal) */}
       <div className="border-b border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[200px] max-w-md">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+          <div className="relative w-full sm:flex-1 sm:max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -430,72 +431,74 @@ export default function App() {
                 if (route !== 'feed' && route !== 'trending') setRoute('feed');
               }}
               placeholder="Search posts, categories, or @usernames..."
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-9 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-9 pr-3 py-2 sm:py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between sm:justify-end gap-2">
             <PWAInstallButton compact />
 
-            <button
-              type="button"
-              onClick={() => setRoute('notifications')}
-              className="relative min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-              aria-label="Notifications"
-            >
-              <Bell className="w-4 h-4" />
-              {unreadNotifCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-amber-400 text-[10px] font-bold text-slate-950 flex items-center justify-center px-1 font-mono">
-                  {unreadNotifCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setDarkMode((d) => !d)}
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-              aria-label="Toggle Light or Dark mode"
-            >
-              {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
-            </button>
-
-            {(isAdmin || isModerator) && (
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
-                onClick={() => setRoute('admin-dashboard')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400/15 border border-amber-400/40 px-3 py-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-400/25 transition whitespace-nowrap cursor-pointer"
+                onClick={() => setRoute('notifications')}
+                className="relative min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                aria-label="Notifications"
               >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Admin
+                <Bell className="w-4 h-4" />
+                {unreadNotifCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-amber-400 text-[10px] font-bold text-slate-950 flex items-center justify-center px-1 font-mono">
+                    {unreadNotifCount}
+                  </span>
+                )}
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={() => openPublicUser(profile.userId)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 pl-1.5 pr-3 py-1 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-            >
-              <AvatarRenderer
-                avatarType={profile.avatarType}
-                avatarId={profile.avatarId}
-                customAvatarUrl={profile.customAvatarUrl}
-                customAvatarEffect={profile.customAvatarEffect}
-                size="xs"
-                animated={!reducedMotion}
-              />
-              <span className="text-xs font-bold text-slate-800 dark:text-white hidden sm:inline">
-                @{profile.username}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setDarkMode((d) => !d)}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                aria-label="Toggle Light or Dark mode"
+              >
+                {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+              </button>
+
+              {(isAdmin || isModerator) && (
+                <button
+                  type="button"
+                  onClick={() => setRoute('admin-dashboard')}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-amber-400/15 border border-amber-400/40 px-3 py-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-400/25 transition whitespace-nowrap cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Admin
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => openPublicUser(profile.userId)}
+                className="min-h-[40px] inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 px-2 sm:pl-1.5 sm:pr-3 py-1 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              >
+                <AvatarRenderer
+                  avatarType={profile.avatarType}
+                  avatarId={profile.avatarId}
+                  customAvatarUrl={profile.customAvatarUrl}
+                  customAvatarEffect={profile.customAvatarEffect}
+                  size="xs"
+                  animated={!reducedMotion}
+                />
+                <span className="text-xs font-bold text-slate-800 dark:text-white hidden sm:inline">
+                  @{profile.username}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
       {/* Main Content Viewport */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
         {(route === 'feed' || route === 'trending') && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-6 items-start">
             {/* Left Sidebar: Channels & Identity */}
             <aside className="hidden lg:block lg:col-span-3 space-y-5 sticky top-20">
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
@@ -570,7 +573,7 @@ export default function App() {
             </aside>
 
             {/* Center Post Feed */}
-            <section className="lg:col-span-6 space-y-4">
+            <section className="md:col-span-8 lg:col-span-6 space-y-4">
               {profile.accountStatus === 'suspended' && (
                 <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-4 text-xs text-red-700 dark:text-red-300">
                   Your account is currently suspended from posting or commenting. Contact an administrator if you believe this is an error.
@@ -581,7 +584,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setRoute('create-post')}
-                className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex items-center gap-3.5 text-left hover:border-amber-400/60 transition cursor-pointer"
+                className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-4 flex items-center gap-3 text-left hover:border-amber-400/60 transition cursor-pointer"
               >
                 <AvatarRenderer
                   avatarType={profile.avatarType}
@@ -591,14 +594,43 @@ export default function App() {
                   size="md"
                   animated={!reducedMotion}
                 />
-                <div className="flex-1 rounded-xl bg-slate-100 dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-500 dark:text-slate-400">
+                <div className="flex-1 min-w-0 rounded-xl bg-slate-100 dark:bg-slate-800 px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400 truncate">
                   Share a thought, confession, or EE question as @{profile.username}...
                 </div>
               </button>
 
+              {/* Mobile & Tablet Quick Category Pills Strip */}
+              <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategoryId('all')}
+                  className={`min-h-[34px] px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
+                    selectedCategoryId === 'all'
+                      ? 'bg-[#0A192F] dark:bg-amber-400 text-white dark:text-slate-950'
+                      : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  All Posts
+                </button>
+                {categories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedCategoryId(cat.id)}
+                    className={`min-h-[34px] px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
+                      selectedCategoryId === cat.id
+                        ? 'bg-[#0A192F] dark:bg-amber-400 text-white dark:text-slate-950 font-semibold'
+                        : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {cat.name}
+                  </button>
+                ))}
+              </div>
+
               {/* Feed Filter Controls */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 max-w-full overflow-x-auto no-scrollbar">
                   {(
                     [
                       ['latest', 'Latest Posts'],
@@ -613,7 +645,7 @@ export default function App() {
                         setFeedSort(s);
                         if (route === 'trending' && s !== 'trending') setRoute('feed');
                       }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                      className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                         (route === 'trending' ? 'trending' : feedSort) === s
                           ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
                           : 'text-slate-600 dark:text-slate-300'
@@ -623,20 +655,6 @@ export default function App() {
                     </button>
                   ))}
                 </div>
-
-                {/* Mobile Category Selector */}
-                <select
-                  value={selectedCategoryId}
-                  onChange={(e) => setSelectedCategoryId(e.target.value)}
-                  className="lg:hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200"
-                >
-                  <option value="all">All Categories</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
               </div>
 
               {loadingFeed ? (
@@ -697,7 +715,7 @@ export default function App() {
             </section>
 
             {/* Right Sidebar: Official Announcements, Trending & Community Links */}
-            <aside className="lg:col-span-3 space-y-5">
+            <aside className="md:col-span-4 lg:col-span-3 space-y-5 md:sticky md:top-20">
               <div className="rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-white dark:bg-slate-900 p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">
@@ -904,6 +922,7 @@ export default function App() {
           <EditProfileAndStudio
             initialTab={route === 'avatar-studio' ? 'studio' : 'profile'}
             profile={profile}
+            isAdmin={isAdmin}
             reducedMotion={reducedMotion}
             onToggleReducedMotion={() => setReducedMotion((v) => !v)}
             onProfileUpdated={(updated) => {
@@ -967,19 +986,19 @@ export default function App() {
         <button
           type="button"
           onClick={() => setRoute('create-post')}
-          className="md:hidden fixed right-4 bottom-20 z-30 inline-flex items-center gap-2 rounded-2xl bg-[#0A192F] dark:bg-amber-400 px-4 py-3 text-xs font-extrabold text-white dark:text-slate-950 shadow-lg cursor-pointer"
+          className="md:hidden fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-30 min-h-[44px] inline-flex items-center gap-2 rounded-2xl bg-[#0A192F] dark:bg-amber-400 px-4 py-3 text-xs font-extrabold text-white dark:text-slate-950 shadow-lg cursor-pointer"
         >
           <PenSquare className="w-4 h-4" />
           SHARE YOUR THOUGHTS
         </button>
       )}
 
-      {/* Mobile Thumb-Zone Bottom Tab Bar (<= 60px high, keeps sticky mobile chrome <= 15% viewport) */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-white/95 dark:bg-[#0A192F]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-4 items-center">
+      {/* Mobile Thumb-Zone Bottom Tab Bar (<= 15% viewport cap + safe area) */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe bg-white/95 dark:bg-[#0A192F]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 items-center">
         <button
           type="button"
           onClick={() => setRoute('feed')}
-          className={`flex flex-col items-center justify-center text-[10px] font-semibold ${
+          className={`min-h-[54px] flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${
             route === 'feed' ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
@@ -989,7 +1008,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => setRoute('categories')}
-          className={`flex flex-col items-center justify-center text-[10px] font-semibold ${
+          className={`min-h-[54px] flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${
             route === 'categories' ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
@@ -998,8 +1017,18 @@ export default function App() {
         </button>
         <button
           type="button"
+          onClick={() => setRoute('announcements')}
+          className={`min-h-[54px] flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${
+            route === 'announcements' ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'
+          }`}
+        >
+          <Megaphone className="w-5 h-5" />
+          <span className="mt-0.5">Notices</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setRoute('trending')}
-          className={`flex flex-col items-center justify-center text-[10px] font-semibold ${
+          className={`min-h-[54px] flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${
             route === 'trending' ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
@@ -1009,7 +1038,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => openPublicUser(profile.userId)}
-          className={`flex flex-col items-center justify-center text-[10px] font-semibold ${
+          className={`min-h-[54px] flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${
             route === 'profile' ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'
           }`}
         >

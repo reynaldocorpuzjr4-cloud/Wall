@@ -11,6 +11,7 @@ import {
   User as UserIcon,
   XCircle,
 } from 'lucide-react';
+import { ADMIN_CROWN_AVATAR_ID } from '../data/avatars.ts';
 import { auth, signOut } from '../lib/firebase.ts';
 import { checkUsernameAvailable, completeUserRegistration } from '../lib/firestoreService.ts';
 import { VALIDATION, type CustomAvatarEffect, type PublicProfile } from '../types/index.ts';
@@ -21,11 +22,13 @@ import { LegalPages } from './LegalPages.tsx';
 
 interface ProfileSetupWizardProps {
   firebaseUser: User;
+  isAdmin?: boolean;
   onCompleted: (profile: PublicProfile) => void;
 }
 
 export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
   firebaseUser,
+  isAdmin = false,
   onCompleted,
 }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
@@ -37,9 +40,11 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
   const [middleName, setMiddleName] = useState('');
   const [lastName, setLastName] = useState(displayParts.slice(1).join(' ') || '');
 
-  // Step 2 & 3: Avatar selection (50 unique animated avatars OR custom upload)
+  // Step 2 & 3: Avatar selection (50 unique animated avatars OR custom upload; Admin defaults to Royal Crown)
   const [avatarType, setAvatarType] = useState<'library' | 'custom'>('library');
-  const [selectedAvatarId, setSelectedAvatarId] = useState('ee-01');
+  const [selectedAvatarId, setSelectedAvatarId] = useState(
+    isAdmin ? ADMIN_CROWN_AVATAR_ID : 'ee-01',
+  );
   const [customAvatarUrl, setCustomAvatarUrl] = useState('');
   const [customAvatarEffect, setCustomAvatarEffect] = useState<CustomAvatarEffect>('circuit-pulse');
 
@@ -126,6 +131,10 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
       setError('You must accept both the Privacy Policy and Community Guidelines to continue.');
       return;
     }
+    if (!isAdmin && avatarType === 'library' && selectedAvatarId === ADMIN_CROWN_AVATAR_ID) {
+      setError('Only an authorized Admin can use the Royal Admin Crown avatar.');
+      return;
+    }
     setSubmitting(true);
     try {
       const profile = await completeUserRegistration({
@@ -182,8 +191,40 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
           </button>
         </div>
 
-        {/* Stepper */}
-        <div className="grid grid-cols-5 gap-2">
+        {/* Mobile Compact Progress Stepper */}
+        <div className="sm:hidden space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <span>Step {step} of 5 · {stepLabels[step - 1]}</span>
+            <span className="font-mono text-amber-600 dark:text-amber-400">{step * 20}%</span>
+          </div>
+          <div className="grid grid-cols-5 gap-1.5">
+            {stepLabels.map((label, idx) => {
+              const stepNum = (idx + 1) as 1 | 2 | 3 | 4 | 5;
+              const active = step === stepNum;
+              const done = step > stepNum;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => {
+                    if (done) setStep(stepNum);
+                  }}
+                  aria-label={`Step ${stepNum}: ${label}`}
+                  className={`h-2 rounded-full transition ${
+                    active
+                      ? 'bg-amber-400'
+                      : done
+                        ? 'bg-emerald-500 cursor-pointer'
+                        : 'bg-slate-200 dark:bg-slate-800'
+                  }`}
+                />
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Tablet & Desktop 5-Step Stepper */}
+        <div className="hidden sm:grid sm:grid-cols-5 gap-2">
           {stepLabels.map((label, idx) => {
             const stepNum = (idx + 1) as 1 | 2 | 3 | 4 | 5;
             const active = step === stepNum;
@@ -215,7 +256,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
         </div>
 
         {/* Main Card */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-6">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-8 space-y-6">
           {error && (
             <div className="rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-xs text-red-700 dark:text-red-300">
               {error}
@@ -298,7 +339,9 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
               </div>
               <AvatarGallery
                 selectedAvatarId={selectedAvatarId}
+                isAdmin={isAdmin}
                 onSelectAvatar={(id) => {
+                  if (!isAdmin && id === ADMIN_CROWN_AVATAR_ID) return;
                   setSelectedAvatarId(id);
                   setAvatarType('library');
                 }}
@@ -452,7 +495,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
                         @{username.trim()}
                       </div>
                       <div className="text-xs text-slate-500 dark:text-slate-400">
-                        EE Student · Just now
+                        {isAdmin ? 'EE Admin' : 'EE Student'} · Just now
                       </div>
                     </div>
                   </div>
@@ -545,7 +588,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
           )}
 
           {/* Footer Navigation */}
-          <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
             <button
               type="button"
               onClick={() => {
@@ -553,7 +596,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
                 if (step > 1) setStep((step - 1) as 1 | 2 | 3 | 4 | 5);
               }}
               disabled={step === 1 || submitting}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               Previous
@@ -563,7 +606,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
               <button
                 type="button"
                 onClick={handleNext}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-5 py-2.5 text-sm font-semibold text-white dark:text-slate-950 hover:opacity-90 transition cursor-pointer"
+                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-5 py-2.5 text-sm font-semibold text-white dark:text-slate-950 hover:opacity-90 transition cursor-pointer"
               >
                 Continue
                 <ArrowRight className="w-4 h-4" />
@@ -573,7 +616,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
                 type="button"
                 disabled={submitting}
                 onClick={handleCompleteRegistration}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-6 py-3 text-sm font-bold text-white dark:text-slate-950 hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
+                className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-5 sm:px-6 py-3 text-sm font-bold text-white dark:text-slate-950 hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
               >
                 <ShieldCheck className="w-4 h-4" />
                 {submitting ? 'Completing Registration...' : 'COMPLETE REGISTRATION'}

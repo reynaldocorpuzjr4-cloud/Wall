@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Search, Shuffle, Sparkles } from 'lucide-react';
+import { Check, Crown, Lock, Search, Shuffle, Sparkles } from 'lucide-react';
 import {
+  ADMIN_CROWN_AVATAR,
+  ADMIN_CROWN_AVATAR_ID,
   AVATAR_LIBRARY,
   AVATAR_STYLE_FILTERS,
   getAvatarById,
@@ -12,6 +14,7 @@ import { AvatarRenderer } from './AvatarRenderer.tsx';
 interface AvatarGalleryProps {
   selectedAvatarId: string;
   onSelectAvatar: (avatarId: string) => void;
+  isAdmin?: boolean;
   reducedMotion?: boolean;
   onToggleReducedMotion?: () => void;
   actionLabel?: string;
@@ -21,6 +24,7 @@ interface AvatarGalleryProps {
 export const AvatarGallery: React.FC<AvatarGalleryProps> = ({
   selectedAvatarId,
   onSelectAvatar,
+  isAdmin = false,
   reducedMotion = false,
   onToggleReducedMotion,
   actionLabel,
@@ -45,19 +49,80 @@ export const AvatarGallery: React.FC<AvatarGalleryProps> = ({
     });
   }, [searchQuery, styleFilter, genderFilter]);
 
-  const activeSpec = getAvatarById(selectedAvatarId);
+  const activeSpec = getAvatarById(
+    !isAdmin && selectedAvatarId === ADMIN_CROWN_AVATAR_ID ? 'ee-01' : selectedAvatarId,
+  );
+
+  const handleSelectSafe = (avatarId: string) => {
+    if (avatarId === ADMIN_CROWN_AVATAR_ID && !isAdmin) return;
+    onSelectAvatar(avatarId);
+  };
 
   const handleRandomPick = () => {
     const pool = filteredAvatars.length > 0 ? filteredAvatars : AVATAR_LIBRARY;
     const pick = pool[Math.floor(Math.random() * pool.length)];
-    onSelectAvatar(pick.id);
+    handleSelectSafe(pick.id);
   };
+
+  const isCrownSelected = isAdmin && selectedAvatarId === ADMIN_CROWN_AVATAR_ID;
 
   return (
     <div className="space-y-5">
+      {/* Admin-Only Exclusive Royal Crown Live Avatar */}
+      {isAdmin ? (
+        <button
+          type="button"
+          onClick={() => handleSelectSafe(ADMIN_CROWN_AVATAR_ID)}
+          className={`w-full text-left flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl border p-4 sm:p-5 transition cursor-pointer ${
+            isCrownSelected
+              ? 'border-amber-400 bg-gradient-to-r from-[#0A192F] via-[#13294B] to-[#1E3A8A] text-white ring-2 ring-amber-400/60 shadow-lg'
+              : 'border-amber-300/70 dark:border-amber-500/40 bg-gradient-to-r from-slate-900 to-[#0A192F] text-white hover:border-amber-400'
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+            <AvatarRenderer
+              avatarType="library"
+              avatarId={ADMIN_CROWN_AVATAR_ID}
+              size="xl"
+              animated={!reducedMotion}
+              alt={ADMIN_CROWN_AVATAR.name}
+            />
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 border border-amber-400/50 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
+                <Crown className="w-3.5 h-3.5" /> Admin Exclusive Live Avatar
+              </span>
+              <h4 className="mt-1.5 text-lg font-extrabold text-white">
+                {ADMIN_CROWN_AVATAR.name}
+              </h4>
+              <p className="text-xs text-slate-300 max-w-md">
+                {ADMIN_CROWN_AVATAR.personality}
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 shrink-0">
+            {isCrownSelected ? (
+              <>
+                <Check className="w-4 h-4" /> Selected
+              </>
+            ) : (
+              <>
+                <Crown className="w-4 h-4" /> Use Admin Crown
+              </>
+            )}
+          </span>
+        </button>
+      ) : (
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+          <Lock className="w-4 h-4 text-amber-500 shrink-0" />
+          <span>
+            The animated <strong>Royal EE Crown</strong> live avatar is exclusive to platform Administrators and cannot be selected by student accounts.
+          </span>
+        </div>
+      )}
+
       {/* Live Animated Preview Strip */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 p-4 sm:p-5">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 p-4 sm:p-5 text-center sm:text-left">
+        <div className="flex flex-col sm:flex-row items-center gap-3.5 sm:gap-4">
           <AvatarRenderer
             avatarType="library"
             avatarId={activeSpec.id}
@@ -67,7 +132,9 @@ export const AvatarGallery: React.FC<AvatarGalleryProps> = ({
           />
           <div>
             <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
-              Selected Animated Character · {activeSpec.id.toUpperCase()}
+              {activeSpec.id === ADMIN_CROWN_AVATAR_ID
+                ? 'Admin Exclusive Live Avatar'
+                : `Selected Animated Character · ${activeSpec.id.toUpperCase()}`}
             </p>
             <h4 className="text-lg font-bold text-slate-900 dark:text-white">{activeSpec.name}</h4>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -76,7 +143,7 @@ export const AvatarGallery: React.FC<AvatarGalleryProps> = ({
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{activeSpec.personality}</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 shrink-0 w-full sm:w-auto">
           <button
             type="button"
             onClick={handleRandomPick}
@@ -166,14 +233,14 @@ export const AvatarGallery: React.FC<AvatarGalleryProps> = ({
           No avatars match that filter. Try clearing your search or choosing &ldquo;All&rdquo;.
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3 max-h-[420px] overflow-y-auto pr-1">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3 max-h-[52vh] overflow-y-auto pr-1">
           {filteredAvatars.map((av) => {
             const isSelected = selectedAvatarId === av.id;
             return (
               <button
                 key={av.id}
                 type="button"
-                onClick={() => onSelectAvatar(av.id)}
+                onClick={() => handleSelectSafe(av.id)}
                 className={`group relative flex flex-col items-center text-center rounded-2xl border p-3 transition cursor-pointer ${
                   isSelected
                     ? 'border-amber-400 bg-amber-50/70 dark:bg-amber-400/10 ring-2 ring-amber-400/50'

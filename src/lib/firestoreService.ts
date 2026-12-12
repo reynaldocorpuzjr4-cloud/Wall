@@ -22,6 +22,7 @@ import {
   db,
   handleFirestoreError,
 } from './firebase.ts';
+import { ADMIN_CROWN_AVATAR_ID } from '../data/avatars.ts';
 import { DEFAULT_CATEGORIES, DEFAULT_SYSTEM_SETTINGS } from './safety.ts';
 import type {
   AdminRecord,
@@ -76,6 +77,11 @@ export async function completeUserRegistration(params: {
   const usernameLower = usernameTrimmed.toLowerCase();
   const path = `publicProfiles/${params.uid}`;
 
+  const roleFlags = await getUserRoleFlags(params.uid, params.email);
+  if (params.avatarType === 'library' && params.avatarId === ADMIN_CROWN_AVATAR_ID && !roleFlags.isAdmin) {
+    throw new Error('Only an authorized Admin can use the Royal Admin Crown avatar.');
+  }
+
   try {
     await runTransaction(db, async (tx) => {
       const usernameRef = doc(db, 'usernames', usernameLower);
@@ -96,10 +102,10 @@ export async function completeUserRegistration(params: {
         userId: params.uid,
         username: usernameTrimmed,
         usernameLower,
-        bio: 'Electrical Engineering Student',
+        bio: roleFlags.isAdmin ? 'EE Freedom Wall Administrator' : 'Electrical Engineering Student',
         avatarType: params.avatarType,
         avatarId: params.avatarId,
-        roleBadge: 'EE Student',
+        roleBadge: roleFlags.isAdmin ? 'EE Admin' : 'EE Student',
         accountStatus: 'active',
         totalPosts: 0,
         totalComments: 0,
@@ -146,11 +152,68 @@ export async function completeUserRegistration(params: {
   }
 }
 
+async function syncCrownAvatarOnPosts(uid: string): Promise<void> {
+  try {
+    const recentPostsSnap = await getDocs(
+      query(collection(db, 'posts'), where('authorId', '==', uid), limit(25)),
+    );
+    if (recentPostsSnap.empty) return;
+    const batch = writeBatch(db);
+    let hasChanges = false;
+    recentPostsSnap.forEach((pDoc) => {
+      const pData = pDoc.data();
+      if (pData.authorAvatarType !== 'library' || pData.authorAvatarId !== ADMIN_CROWN_AVATAR_ID) {
+        hasChanges = true;
+        batch.update(pDoc.ref, {
+          authorAvatarType: 'library',
+          authorAvatarId: ADMIN_CROWN_AVATAR_ID,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
+    if (hasChanges) {
+      await batch.commit();
+    }
+  } catch (err) {
+    console.warn('Admin crown post sync skipped:', err);
+  }
+}
+
 export async function ensureOwnerBootstrap(uid: string, email: string | null): Promise<boolean> {
-  if (!email || email.toLowerCase() !== BOOTSTRAPPED_OWNER_EMAIL.toLowerCase()) {
+  const isBootstrappedOwner = Boolean(
+    email && email.toLowerCase() === BOOTSTRAPPED_OWNER_EMAIL.toLowerCase(),
+  );
+
+  if (!isBootstrappedOwner) {
     try {
       const adminSnap = await getDoc(doc(db, 'admins', uid));
-      return adminSnap.exists();
+      if (!adminSnap.exists()) return false;
+
+      const profileRef = doc(db, 'publicProfiles', uid);
+      const profSnap = await getDoc(profileRef);
+      if (profSnap.exists()) {
+        const profData = profSnap.data();
+        const manualChoice =
+          typeof window !== 'undefined' &&
+          localStorage.getItem(`ee_admin_avatar_manual_${uid}`) === '1';
+        const needsBadge = profData.roleBadge !== 'EE Admin';
+        const needsCrown = !manualChoice && profData.avatarId !== ADMIN_CROWN_AVATAR_ID;
+        if (needsBadge || needsCrown) {
+          const updateFields: Record<string, unknown> = {
+            roleBadge: 'EE Admin',
+            updatedAt: serverTimestamp(),
+          };
+          if (needsCrown) {
+            updateFields.avatarType = 'library';
+            updateFields.avatarId = ADMIN_CROWN_AVATAR_ID;
+          }
+          await updateDoc(profileRef, updateFields);
+          if (needsCrown) {
+            await syncCrownAvatarOnPosts(uid);
+          }
+        }
+      }
+      return true;
     } catch {
       return false;
     }
@@ -170,11 +233,30 @@ export async function ensureOwnerBootstrap(uid: string, email: string | null): P
     }
     const profileRef = doc(db, 'publicProfiles', uid);
     const profSnap = await getDoc(profileRef);
-    if (profSnap.exists() && profSnap.data().roleBadge !== 'EE Admin') {
-      await updateDoc(profileRef, {
-        roleBadge: 'EE Admin',
-        updatedAt: serverTimestamp(),
-      });
+    if (profSnap.exists()) {
+      const profData = profSnap.data();
+      const manualChoice =
+        typeof window !== 'undefined' &&
+        localStorage.getItem(`ee_admin_avatar_manual_${uid}`) === '1';
+      const needsBadge = profData.roleBadge !== 'EE Admin';
+      const needsCrown =
+        !manualChoice &&
+        (profData.avatarType !== 'library' || profData.avatarId !== ADMIN_CROWN_AVATAR_ID);
+
+      if (needsBadge || needsCrown) {
+        const updateFields: Record<string, unknown> = {
+          roleBadge: 'EE Admin',
+          updatedAt: serverTimestamp(),
+        };
+        if (needsCrown) {
+          updateFields.avatarType = 'library';
+          updateFields.avatarId = ADMIN_CROWN_AVATAR_ID;
+        }
+        await updateDoc(profileRef, updateFields);
+        if (needsCrown) {
+          await syncCrownAvatarOnPosts(uid);
+        }
+      }
     }
     return true;
   } catch (error) {
@@ -249,6 +331,13 @@ export async function updateOwnProfile(params: {
   const cleanUsername = params.newUsername.trim();
   const newLower = cleanUsername.toLowerCase();
   const oldLower = params.oldUsername.trim().toLowerCase();
+
+  if (params.avatarType === 'library' && params.avatarId === ADMIN_CROWN_AVATAR_ID) {
+    const roleFlags = await getUserRoleFlags(params.uid, auth.currentUser?.email || null);
+    if (!roleFlags.isAdmin) {
+      throw new Error('Only an authorized Admin can use the Royal Admin Crown avatar.');
+    }
+  }
 
   try {
     await runTransaction(db, async (tx) => {

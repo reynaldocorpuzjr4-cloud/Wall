@@ -120,10 +120,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#071122]">
       {/* Clean 3-Zone Top Bar */}
-      <header className="flex items-center justify-between gap-6 px-4 sm:px-8 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0A192F]">
-        <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
-          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EE Freedom Wall logo" className="w-8 h-8 rounded-lg" />
-          <span className="font-display text-lg font-extrabold tracking-tight text-[#0A192F] dark:text-white">
+      <header className="pt-safe flex items-center justify-between gap-3 sm:gap-6 px-3 sm:px-8 py-3 sm:py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0A192F]">
+        <div className="flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 min-w-0">
+          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EE Freedom Wall logo" className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg shrink-0" />
+          <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-[#0A192F] dark:text-white truncate">
             EE FREEDOM WALL
           </span>
         </div>
@@ -152,10 +152,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       </header>
 
       {/* Main Split Hero + Auth Panel */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-        {/* Left Visual & Community Showcase */}
-        <div className="lg:col-span-7 flex flex-col justify-between rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-[#0A192F] text-white">
-          <div className="relative h-64 sm:h-80 overflow-hidden">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-stretch">
+        {/* Left Visual & Community Showcase (Shown below auth form on phones, left on desktop) */}
+        <div className="order-2 lg:order-1 lg:col-span-7 flex flex-col justify-between rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-[#0A192F] text-white">
+          <div className="relative h-52 sm:h-72 lg:h-80 overflow-hidden">
             <img
               src={heroCampusImg}
               alt="Electrical Engineering laboratory and student lounge"
@@ -201,8 +201,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           </div>
         </div>
 
-        {/* Right Auth Card */}
-        <div className="lg:col-span-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 flex flex-col justify-center space-y-6">
+        {/* Right Auth Card (First above the fold on mobile phones) */}
+        <div className="order-1 lg:order-2 lg:col-span-5 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-8 flex flex-col justify-center space-y-5 sm:space-y-6">
           <div>
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
               {mode === 'welcome' && 'Join the EE Wall'}
@@ -373,17 +373,28 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </form>
           )}
 
-          <p className="text-[11px] text-slate-400 leading-relaxed pt-2 border-t border-slate-100 dark:border-slate-800">
-            By continuing, you agree to our{' '}
-            <button type="button" onClick={() => setLegalView('privacy-policy')} className="underline hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">
-              Privacy Policy
-            </button>{' '}
-            and{' '}
-            <button type="button" onClick={() => setLegalView('community-guidelines')} className="underline hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">
-              Community Guidelines
-            </button>
-            .
-          </p>
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              By continuing, you agree to our{' '}
+              <button type="button" onClick={() => setLegalView('privacy-policy')} className="underline hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">
+                Privacy Policy
+              </button>{' '}
+              and{' '}
+              <button type="button" onClick={() => setLegalView('community-guidelines')} className="underline hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">
+                Community Guidelines
+              </button>
+              .
+            </p>
+            <div className="flex md:hidden items-center gap-3 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <button type="button" onClick={() => setLegalView('about')} className="hover:underline cursor-pointer">
+                About EE Wall
+              </button>
+              <span aria-hidden="true">·</span>
+              <button type="button" onClick={() => setLegalView('community-guidelines')} className="hover:underline cursor-pointer">
+                Guidelines
+              </button>
+            </div>
+          </div>
         </div>
       </main>
     </div>

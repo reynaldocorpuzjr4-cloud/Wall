@@ -45,6 +45,10 @@ service cloud.firestore {
         || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
+    function isReservedAdminAvatar(avatarId) {
+      return avatarId == 'ee-admin-crown';
+    }
+
     function isModerator() {
       return isVerified() && exists(/databases/$(database)/documents/moderators/$(request.auth.uid));
     }
@@ -339,7 +343,8 @@ service cloud.firestore {
         && request.auth.uid == userId
         && isValidPublicProfile(incoming())
         && incoming().userId == request.auth.uid
-        && incoming().roleBadge == 'EE Student'
+        && (incoming().roleBadge == 'EE Student' || (isAdmin() && incoming().roleBadge == 'EE Admin'))
+        && (!isReservedAdminAvatar(incoming().avatarId) || isAdmin())
         && incoming().accountStatus == 'active'
         && incoming().totalPosts == 0
         && incoming().totalComments == 0
@@ -358,7 +363,9 @@ service cloud.firestore {
           || (request.auth.uid == userId && incoming().diff(existing()).affectedKeys().hasOnly([
               'username', 'usernameLower', 'bio', 'avatarType', 'avatarId',
               'customAvatarUrl', 'customAvatarEffect', 'notificationPrefs', 'updatedAt'
-            ]) && incoming().roleBadge == existing().roleBadge && incoming().accountStatus == existing().accountStatus)
+            ]) && incoming().roleBadge == existing().roleBadge
+               && incoming().accountStatus == existing().accountStatus
+               && (!isReservedAdminAvatar(incoming().avatarId) || isAdmin()))
           || (incoming().diff(existing()).affectedKeys().hasOnly(['totalPosts', 'totalComments', 'totalReactions', 'updatedAt'])
               && incoming().roleBadge == existing().roleBadge && incoming().accountStatus == existing().accountStatus)
         );
@@ -465,6 +472,7 @@ service cloud.firestore {
         && isValidPost(incoming())
         && incoming().id == postId
         && incoming().authorId == request.auth.uid
+        && (!isReservedAdminAvatar(incoming().authorAvatarId) || isAdmin())
         && incoming().pinned == false
         && incoming().commentsDisabled == false
         && incoming().commentCount == 0
@@ -484,6 +492,7 @@ service cloud.firestore {
           || (isModerator() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'pinned', 'commentsDisabled', 'updatedAt']))
           || (existing().authorId == request.auth.uid
               && isActiveAccount()
+              && (!isReservedAdminAvatar(incoming().authorAvatarId) || isAdmin())
               && incoming().diff(existing()).affectedKeys().hasOnly([
                 'content', 'categoryId', 'categoryName', 'imageUrl',
                 'authorUsername', 'authorAvatarType', 'authorAvatarId',
@@ -508,6 +517,7 @@ service cloud.firestore {
           && incoming().id == commentId
           && incoming().postId == postId
           && incoming().authorId == request.auth.uid
+          && (!isReservedAdminAvatar(incoming().authorAvatarId) || isAdmin())
           && incoming().likeCount == 0
           && incoming().isDeleted == false
           && incoming().createdAt == request.time
@@ -634,6 +644,7 @@ service cloud.firestore {
         && isValidNotification(incoming())
         && incoming().id == notificationId
         && incoming().actorId == request.auth.uid
+        && (!isReservedAdminAvatar(incoming().actorAvatarId) || isAdmin())
         && incoming().read == false
         && incoming().createdAt == request.time;
       allow update: if isVerified()

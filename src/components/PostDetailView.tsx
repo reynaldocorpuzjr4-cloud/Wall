@@ -164,7 +164,7 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
     return (
       <div
         key={comment.id}
-        className={`${isReply ? 'ml-8 sm:ml-11 pt-3 border-t border-slate-100 dark:border-slate-800/80' : 'py-4 border-b border-slate-100 dark:border-slate-800 last:border-b-0'}`}
+        className={`${isReply ? 'ml-4 sm:ml-10 pt-3 border-t border-slate-100 dark:border-slate-800/80' : 'py-4 border-b border-slate-100 dark:border-slate-800 last:border-b-0'}`}
       >
         <div className="flex items-start gap-3">
           <button

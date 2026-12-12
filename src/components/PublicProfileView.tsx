@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Calendar, Edit, Heart, MessageSquare, Sparkles } from 'lucide-react';
+import { ArrowLeft, Calendar, Crown, Edit, Heart, MessageSquare, Sparkles } from 'lucide-react';
 import { fetchUserPosts, getPublicProfile } from '../lib/firestoreService.ts';
 import { formatExactDate } from '../lib/safety.ts';
 import type { Post, PublicProfile } from '../types/index.ts';
@@ -97,9 +97,9 @@ export const PublicProfileView: React.FC<PublicProfileViewProps> = ({
       </button>
 
       {/* Public Profile Card (No private real name or email ever displayed) */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-          <div className="flex items-center gap-4">
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-8 space-y-5 sm:space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-5">
+          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
             <AvatarRenderer
               avatarType={profile.avatarType}
               avatarId={profile.avatarId}
@@ -114,7 +114,10 @@ export const PublicProfileView: React.FC<PublicProfileViewProps> = ({
                 @{profile.username}
               </h1>
               <div className="mt-1 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
-                <span>{profile.roleBadge}</span>
+                <span className={`inline-flex items-center gap-1 ${profile.roleBadge === 'EE Admin' ? 'font-bold text-amber-600 dark:text-amber-400' : ''}`}>
+                  {profile.roleBadge === 'EE Admin' && <Crown className="w-3.5 h-3.5" />}
+                  {profile.roleBadge}
+                </span>
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5" /> Joined {formatExactDate(profile.createdAt).split(',')[0]}
@@ -151,26 +154,26 @@ export const PublicProfileView: React.FC<PublicProfileViewProps> = ({
         </div>
 
         {/* Public Activity Metrics */}
-        <div className="grid grid-cols-3 gap-4 pt-5 border-t border-slate-100 dark:border-slate-800">
+        <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-5 border-t border-slate-100 dark:border-slate-800">
           <div>
-            <div className="font-mono text-xl font-bold text-slate-900 dark:text-white">
+            <div className="font-mono text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
               {profile.totalPosts}
             </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">Posts Published</div>
+            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Posts Published</div>
           </div>
           <div>
-            <div className="font-mono text-xl font-bold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
-              <MessageSquare className="w-4 h-4 text-slate-400" />
+            <div className="font-mono text-lg sm:text-xl font-bold text-slate-900 dark:text-white inline-flex items-center gap-1 sm:gap-1.5">
+              <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400" />
               {profile.totalComments}
             </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">Comments</div>
+            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Comments</div>
           </div>
           <div>
-            <div className="font-mono text-xl font-bold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
-              <Heart className="w-4 h-4 text-rose-500" />
+            <div className="font-mono text-lg sm:text-xl font-bold text-slate-900 dark:text-white inline-flex items-center gap-1 sm:gap-1.5">
+              <Heart className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-500" />
               {profile.totalReactions}
             </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">Reactions Received</div>
+            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Reactions</div>
           </div>
         </div>
       </section>

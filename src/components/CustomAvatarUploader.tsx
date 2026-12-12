@@ -222,7 +222,7 @@ export const CustomAvatarUploader: React.FC<CustomAvatarUploaderProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="space-y-1 text-xs font-medium text-slate-700 dark:text-slate-300">
                     <span className="inline-flex items-center gap-1">
                       <Move className="w-3 h-3" /> Horizontal
@@ -260,7 +260,7 @@ export const CustomAvatarUploader: React.FC<CustomAvatarUploaderProps> = ({
               <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                 Avatar Animation Style
               </span>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {EFFECT_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}

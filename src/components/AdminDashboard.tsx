@@ -388,7 +388,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* 1. ANALYTICS DASHBOARD */}
       {tab === 'analytics' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
             {[
               ['Registered Users', publicUsers.length],
               ['Total Submissions', posts.length],
@@ -411,8 +411,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Interactive Activity Bar Chart */}
-            <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
-              <div className="flex items-center justify-between">
+            <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base font-bold text-slate-900 dark:text-white">
                     Submission Activity
@@ -439,7 +439,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="h-52 flex items-end gap-3 pt-4">
+              <div className="overflow-x-auto pb-1">
+              <div className="h-52 min-w-[280px] flex items-end gap-2 sm:gap-3 pt-4">
                 {analytics.buckets.map((b) => {
                   const pct = Math.max(8, Math.round((b.count / maxBucket) * 100));
                   return (
@@ -457,6 +458,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   );
                 })}
+              </div>
               </div>
             </div>
 
@@ -515,7 +517,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-8 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 max-w-full overflow-x-auto no-scrollbar">
                 {(['all', 'approved', 'pending', 'rejected', 'hidden'] as const).map((st) => (
                   <button
                     key={st}
@@ -797,7 +799,91 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               />
             </div>
 
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
+            {/* Mobile User Cards */}
+            <div className="md:hidden space-y-3">
+              {filteredUsers.map((u) => {
+                const priv = privateByUid.get(u.userId);
+                return (
+                  <div
+                    key={u.userId}
+                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedAdminUser(u)}
+                        className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
+                      >
+                        <AvatarRenderer
+                          avatarType={u.avatarType}
+                          avatarId={u.avatarId}
+                          customAvatarUrl={u.customAvatarUrl}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                            @{u.username}
+                          </div>
+                          <div className="text-[11px] text-slate-400 truncate">
+                            {u.roleBadge} · {u.totalPosts} posts
+                          </div>
+                        </div>
+                      </button>
+                      <span
+                        className={`text-xs font-semibold shrink-0 ${
+                          u.accountStatus === 'active'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
+                        {u.accountStatus}
+                      </span>
+                    </div>
+                    {isAdmin && priv && (
+                      <div className="text-xs text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800 pt-2">
+                        <div className="font-semibold">{priv.firstName} {priv.lastName}</div>
+                        <div className="text-[11px] text-slate-500 break-all">{priv.email}</div>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedAdminUser(u)}
+                        className="flex-1 min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                      >
+                        Inspect
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await adminToggleUserSuspension(
+                            u.userId,
+                            u.accountStatus === 'active' ? 'suspended' : 'active',
+                            profile,
+                            actorRoleLabel,
+                          );
+                          await loadAllAdminData();
+                        }}
+                        className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                      >
+                        {u.accountStatus === 'active' ? (
+                          <>
+                            <UserX className="w-3.5 h-3.5 text-rose-500" /> Suspend
+                          </>
+                        ) : (
+                          <>
+                            <UserCheck className="w-3.5 h-3.5 text-emerald-500" /> Reactivate
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Tablet & Desktop User Table */}
+            <div className="hidden md:block rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
@@ -1247,48 +1333,77 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* 7. IMMUTABLE AUDIT LOGS */}
       {tab === 'audit' && isAdmin && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                <th className="py-3 px-4 font-semibold">Timestamp</th>
-                <th className="py-3 px-4 font-semibold">Actor</th>
-                <th className="py-3 px-4 font-semibold">Action</th>
-                <th className="py-3 px-4 font-semibold">Target</th>
-                <th className="py-3 px-4 font-semibold">Details</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {auditLogs.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-500">
-                    No audit log entries recorded yet.
-                  </td>
+        <>
+          <div className="md:hidden space-y-2.5">
+            {auditLogs.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-xs text-slate-500">
+                No audit log entries recorded yet.
+              </div>
+            ) : (
+              auditLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-1.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-amber-600 dark:text-amber-400">{log.action}</span>
+                    <span className="font-mono text-[11px] text-slate-400">{formatExactDate(log.createdAt)}</span>
+                  </div>
+                  <div className="font-semibold text-slate-900 dark:text-white">
+                    @{log.actorUsername} ({log.actorRole})
+                  </div>
+                  <div className="font-mono text-[11px] text-slate-500">
+                    {log.targetType}/{log.targetId.slice(0, 10)}
+                  </div>
+                  {log.details && <p className="text-slate-600 dark:text-slate-300 break-words">{log.details}</p>}
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="hidden md:block rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                  <th className="py-3 px-4 font-semibold">Timestamp</th>
+                  <th className="py-3 px-4 font-semibold">Actor</th>
+                  <th className="py-3 px-4 font-semibold">Action</th>
+                  <th className="py-3 px-4 font-semibold">Target</th>
+                  <th className="py-3 px-4 font-semibold">Details</th>
                 </tr>
-              ) : (
-                auditLogs.map((log) => (
-                  <tr key={log.id}>
-                    <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">
-                      {formatExactDate(log.createdAt)}
-                    </td>
-                    <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">
-                      @{log.actorUsername} ({log.actorRole})
-                    </td>
-                    <td className="py-3 px-4 font-mono text-amber-600 dark:text-amber-400">
-                      {log.action}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-slate-500">
-                      {log.targetType}/{log.targetId.slice(0, 10)}
-                    </td>
-                    <td className="py-3 px-4 text-slate-600 dark:text-slate-300 max-w-xs truncate">
-                      {log.details}
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {auditLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-slate-500">
+                      No audit log entries recorded yet.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : (
+                  auditLogs.map((log) => (
+                    <tr key={log.id}>
+                      <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">
+                        {formatExactDate(log.createdAt)}
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">
+                        @{log.actorUsername} ({log.actorRole})
+                      </td>
+                      <td className="py-3 px-4 font-mono text-amber-600 dark:text-amber-400">
+                        {log.action}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-slate-500">
+                        {log.targetType}/{log.targetId.slice(0, 10)}
+                      </td>
+                      <td className="py-3 px-4 text-slate-600 dark:text-slate-300 max-w-xs truncate">
+                        {log.details}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

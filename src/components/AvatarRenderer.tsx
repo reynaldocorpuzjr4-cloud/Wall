@@ -1,5 +1,9 @@
 import React from 'react';
-import { getAvatarById, type AnimatedAvatarSpec } from '../data/avatars.ts';
+import {
+  ADMIN_CROWN_AVATAR_ID,
+  getAvatarById,
+  type AnimatedAvatarSpec,
+} from '../data/avatars.ts';
 import type { AvatarType, CustomAvatarEffect } from '../types/index.ts';
 
 interface AvatarRendererProps {
@@ -550,6 +554,142 @@ export const AvatarRenderer: React.FC<AvatarRendererProps> = ({
   }
 
   const spec = getAvatarById(avatarId);
+
+  if (avatarId === ADMIN_CROWN_AVATAR_ID) {
+    return (
+      <div
+        className={`relative shrink-0 rounded-full overflow-hidden select-none ring-2 ring-amber-400 shadow-md shadow-amber-400/30 ${sizeClass} ${animated ? '' : 'ee-reduced-motion'} ${className}`}
+        aria-label={alt}
+        title={`${spec.name} · Admin Exclusive`}
+      >
+        <svg viewBox="0 0 100 100" className="w-full h-full block" role="img" aria-label={alt}>
+          <defs>
+            <radialGradient id="ee-admin-crown-bg" cx="50%" cy="42%" r="62%">
+              <stop offset="0%" stopColor="#1E3A8A" />
+              <stop offset="55%" stopColor="#0A192F" />
+              <stop offset="100%" stopColor="#030712" />
+            </radialGradient>
+            <linearGradient id="ee-admin-crown-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FEF9C3" />
+              <stop offset="40%" stopColor="#FACC15" />
+              <stop offset="80%" stopColor="#D97706" />
+              <stop offset="100%" stopColor="#92400E" />
+            </linearGradient>
+            <linearGradient id="ee-admin-crown-band" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#B45309" />
+              <stop offset="50%" stopColor="#FDE047" />
+              <stop offset="100%" stopColor="#B45309" />
+            </linearGradient>
+          </defs>
+
+          {/* Midnight Royal Backdrop */}
+          <rect width="100" height="100" fill="url(#ee-admin-crown-bg)" />
+
+          {/* Warm Radial Aura */}
+          <circle
+            cx="50"
+            cy="52"
+            r="35"
+            fill="#FACC15"
+            opacity="0.14"
+            className="ee-anim-glow"
+          />
+
+          {/* Orbiting Electric Circuit Halo */}
+          <g className="ee-anim-orbit">
+            <circle
+              cx="50"
+              cy="50"
+              r="43"
+              fill="none"
+              stroke="#FACC15"
+              strokeWidth="1.6"
+              strokeDasharray="6 4 2 4"
+              opacity="0.72"
+            />
+            <circle cx="50" cy="7" r="2.2" fill="#FEF08A" />
+            <circle cx="93" cy="50" r="2" fill="#38BDF8" />
+            <circle cx="50" cy="93" r="2.2" fill="#FACC15" />
+            <circle cx="7" cy="50" r="2" fill="#38BDF8" />
+          </g>
+
+          {/* Animated Live Floating Crown */}
+          <g className="ee-anim-head-bob">
+            {/* Soft shadow under crown */}
+            <ellipse cx="50" cy="79" rx="24" ry="4" fill="#000000" opacity="0.4" />
+
+            {/* Back crown spires for depth */}
+            <polygon
+              points="28,60 32,33 44,48 50,27 56,48 68,33 72,60"
+              fill="#92400E"
+              stroke="#451A03"
+              strokeWidth="1"
+              strokeLinejoin="round"
+            />
+
+            {/* Main sculpted 5-point Gold Sovereign Crown */}
+            <path
+              d="M21 63 L16 33 L35 48 L50 22 L65 48 L84 33 L79 63 Z"
+              fill="url(#ee-admin-crown-gold)"
+              stroke="#FEF08A"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+
+            {/* Crown Base Diadem Band */}
+            <rect
+              x="20"
+              y="62"
+              width="60"
+              height="11"
+              rx="4.5"
+              fill="url(#ee-admin-crown-band)"
+              stroke="#FEF08A"
+              strokeWidth="1.2"
+            />
+
+            {/* Crown Tip Pearls / Orbs */}
+            <g className="ee-anim-crown-shimmer">
+              <circle cx="16" cy="31.5" r="3.4" fill="#FEF9C3" stroke="#CA8A04" strokeWidth="1" />
+              <circle cx="50" cy="20.5" r="4.3" fill="#FEF9C3" stroke="#CA8A04" strokeWidth="1.1" />
+              <circle cx="84" cy="31.5" r="3.4" fill="#FEF9C3" stroke="#CA8A04" strokeWidth="1" />
+            </g>
+
+            {/* Jeweled Gems on Crown Band */}
+            <g className="ee-anim-crown-shimmer">
+              {/* Side Sapphire Gems */}
+              <circle cx="32" cy="67.5" r="2.7" fill="#38BDF8" stroke="#0F172A" strokeWidth="0.9" />
+              <circle cx="68" cy="67.5" r="2.7" fill="#38BDF8" stroke="#0F172A" strokeWidth="0.9" />
+              {/* Center Royal Ruby Diamond */}
+              <polygon
+                points="50,63.2 54.8,67.5 50,71.8 45.2,67.5"
+                fill="#F43F5E"
+                stroke="#FFF1F2"
+                strokeWidth="0.9"
+              />
+            </g>
+
+            {/* EE Electric Lightning Crest inside Crown */}
+            <path
+              d="M51.5 39 L45.5 49.5 L50.5 49.5 L48.5 58 L55.5 47 L50.2 47 Z"
+              fill="#FEF9C3"
+              stroke="#0A192F"
+              strokeWidth="0.8"
+              strokeLinejoin="round"
+              className="ee-anim-spark"
+            />
+          </g>
+
+          {/* Twinkling Live Sparkles */}
+          <g className="ee-anim-spark" fill="#FEF08A">
+            <polygon points="22,20 23.4,23.2 26.6,24.6 23.4,26 22,29.2 20.6,26 17.4,24.6 20.6,23.2" />
+            <polygon points="79,19 80.2,21.8 83,23 80.2,24.2 79,27 77.8,24.2 75,23 77.8,21.8" />
+          </g>
+        </svg>
+      </div>
+    );
+  }
+
   const gradId = `ee-bg-${spec.id}`;
   const headClass = animated
     ? spec.animPreset === 'head-bob'

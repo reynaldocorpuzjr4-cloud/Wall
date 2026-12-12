@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Crown,
   Flag,
   Heart,
   Laugh,
@@ -10,6 +11,7 @@ import {
   ThumbsUp,
   Trash2,
 } from 'lucide-react';
+import { ADMIN_CROWN_AVATAR_ID } from '../data/avatars.ts';
 import { formatExactDate, formatRelativeTime } from '../lib/safety.ts';
 import { getPostReactionForUser, togglePostReaction } from '../lib/firestoreService.ts';
 import type { Post, PublicProfile, ReactionType } from '../types/index.ts';
@@ -106,7 +108,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   const activeReactionMeta = REACTIONS.find((r) => r.type === myReaction);
 
   return (
-    <article className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 transition-colors">
+    <article className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 transition-colors">
       {/* Author Header (Always displays registered public username & animated avatar) */}
       <div className="flex items-start justify-between gap-3">
         <button
@@ -128,6 +130,11 @@ export const PostCard: React.FC<PostCardProps> = ({
               <span className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition truncate">
                 @{post.authorUsername}
               </span>
+              {post.authorAvatarId === ADMIN_CROWN_AVATAR_ID && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/15 border border-amber-400/40 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                  <Crown className="w-3 h-3" /> Admin
+                </span>
+              )}
               {post.pinned && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
                   <Pin className="w-3 h-3" /> Pinned
@@ -138,7 +145,7 @@ export const PostCard: React.FC<PostCardProps> = ({
               className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 flex-wrap"
               title={formatExactDate(post.createdAt)}
             >
-              <span>EE Student</span>
+              <span>{post.authorAvatarId === ADMIN_CROWN_AVATAR_ID ? 'EE Admin' : 'EE Student'}</span>
               <span aria-hidden="true">·</span>
               <span>{formatRelativeTime(post.createdAt)}</span>
               <span aria-hidden="true">·</span>
@@ -215,12 +222,12 @@ export const PostCard: React.FC<PostCardProps> = ({
       )}
 
       {/* Action Bar */}
-      <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 relative">
+      <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5 sm:gap-2 relative">
         <div className="relative">
           <button
             type="button"
             onClick={() => setShowPicker((v) => !v)}
-            className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+            className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
               myReaction
                 ? 'bg-amber-50 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -236,13 +243,13 @@ export const PostCard: React.FC<PostCardProps> = ({
           </button>
 
           {showPicker && (
-            <div className="absolute bottom-full left-0 mb-2 z-20 flex items-center gap-1 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-lg">
+            <div className="absolute bottom-full left-0 mb-2 z-20 flex items-center gap-1 max-w-[calc(100vw-3rem)] overflow-x-auto no-scrollbar rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-lg">
               {REACTIONS.map((r) => (
                 <button
                   key={r.type}
                   type="button"
                   onClick={() => handleReact(r.type)}
-                  className={`min-h-[38px] min-w-[38px] flex flex-col items-center justify-center rounded-xl px-2 py-1 text-base hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer ${
+                  className={`min-h-[42px] min-w-[42px] flex flex-col items-center justify-center rounded-xl px-2 py-1 text-base hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0 ${
                     myReaction === r.type ? 'bg-amber-100 dark:bg-amber-400/20' : ''
                   }`}
                   title={r.label}
@@ -260,7 +267,7 @@ export const PostCard: React.FC<PostCardProps> = ({
         <button
           type="button"
           onClick={() => onOpenPost(post)}
-          className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+          className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
         >
           <MessageSquare className="w-4 h-4" />
           <span>Comment</span>
@@ -269,7 +276,7 @@ export const PostCard: React.FC<PostCardProps> = ({
         <button
           type="button"
           onClick={handleShare}
-          className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+          className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
         >
           <Share2 className="w-4 h-4" />
           <span>{copied ? 'Copied' : 'Share'}</span>
