@@ -216,7 +216,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       {/* Clean 3-Zone Top Bar */}
       <header className="flex items-center justify-between gap-6 px-4 sm:px-8 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0A192F]">
         <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
-          <img src="/icon.svg" alt="EE Freedom Wall logo" className="w-8 h-8 rounded-lg" />
+          <img src="/Wall/icon.svg" alt="EE Freedom Wall logo" className="w-8 h-8 rounded-lg" />
           <span className="font-display text-lg font-extrabold tracking-tight text-[#0A192F] dark:text-white">
             EE FREEDOM WALL
           </span>
