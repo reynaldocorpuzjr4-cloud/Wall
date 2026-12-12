@@ -251,7 +251,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         <div className="lg:col-span-7 flex flex-col justify-between rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-[#0A192F] text-white">
           <div className="relative h-64 sm:h-80 overflow-hidden">
             <img
-              src="/src/assets/images/ee_hero_campus_1797082167289.jpg"
+              src="/Wall/src/assets/images/ee_hero_campus_1797082167289.jpg"
               alt="Electrical Engineering laboratory and student lounge"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
