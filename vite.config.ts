@@ -5,10 +5,9 @@ import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
-  base: '/Wall/',
-  plugins: [react()],
-})
+export default defineConfig(() => {
+  return {
+    base: '/Wall/',
     plugins: [
       react(),
       tailwindcss(),
@@ -16,30 +15,30 @@ export default defineConfig({
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
-          id: '/',
+          id: '/Wall/',
           name: 'EE FREEDOM WALL',
           short_name: 'EE Wall',
           description: 'Your voice. Your thoughts. Your freedom. Electrical Engineering student social community.',
           theme_color: '#0A192F',
           background_color: '#0A192F',
           display: 'standalone',
-          start_url: '/',
-          scope: '/',
+          start_url: '/Wall/',
+          scope: '/Wall/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: 'pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: 'pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: 'pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
