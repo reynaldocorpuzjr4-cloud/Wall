@@ -1,0 +1,325 @@
+{
+  "entities": {
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Publicly visible Electrical Engineering student identity without private PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 20, "pattern": "^[a-zA-Z0-9_]+$" },
+        "usernameLower": { "type": "string", "minLength": 3, "maxLength": 20, "pattern": "^[a-z0-9_]+$" },
+        "bio": { "type": "string", "maxLength": 300 },
+        "avatarType": { "type": "string", "enum": ["library", "custom"] },
+        "avatarId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "customAvatarUrl": { "type": "string", "maxLength": 400000 },
+        "customAvatarEffect": { "type": "string", "enum": ["none", "circuit-pulse", "volt-glow", "cyber-scan"] },
+        "roleBadge": { "type": "string", "enum": ["EE Student", "EE Moderator", "EE Admin"] },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended"] },
+        "totalPosts": { "type": "number" },
+        "totalComments": { "type": "number" },
+        "totalReactions": { "type": "number" },
+        "notificationPrefs": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "usernameLower", "avatarType", "avatarId", "roleBadge", "accountStatus", "totalPosts", "totalComments", "totalReactions", "createdAt", "updatedAt"]
+    },
+    "PrivateUserInfo": {
+      "title": "PrivateUserInfo",
+      "description": "Private PII (real name, email, status) isolated from public access.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "firstName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "middleName": { "type": "string", "maxLength": 80 },
+        "lastName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended", "deletion_requested"] },
+        "acceptedPoliciesAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "firstName", "lastName", "accountStatus", "acceptedPoliciesAt", "createdAt", "updatedAt"]
+    },
+    "UsernameClaim": {
+      "title": "UsernameClaim",
+      "description": "Unique username lock mapping lowercase handle to userId.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 20, "pattern": "^[a-zA-Z0-9_]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized application administrator record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 254 },
+        "role": { "type": "string", "enum": ["owner", "admin"] },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "role", "grantedBy", "createdAt"]
+    },
+    "ModeratorRecord": {
+      "title": "ModeratorRecord",
+      "description": "Community moderator role and granular permissions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "permissions": { "type": "object" },
+        "assignedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "permissions", "assignedBy", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Freedom Wall post category managed by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 200 },
+        "sortOrder": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "slug", "sortOrder", "isActive", "createdAt"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Public EE Freedom Wall post strictly tied to an authenticated student account.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUsername": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "authorAvatarType": { "type": "string", "enum": ["library", "custom"] },
+        "authorAvatarId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "authorCustomAvatarUrl": { "type": "string", "maxLength": 400000 },
+        "authorCustomAvatarEffect": { "type": "string", "maxLength": 32 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "categoryName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "imageUrl": { "type": "string", "maxLength": 500000 },
+        "status": { "type": "string", "enum": ["approved", "pending", "rejected", "hidden"] },
+        "pinned": { "type": "boolean" },
+        "commentsDisabled": { "type": "boolean" },
+        "reactionCounts": { "type": "object" },
+        "commentCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "authorId", "authorUsername", "authorAvatarType", "authorAvatarId", "categoryId", "categoryName", "content", "status", "pinned", "commentsDisabled", "reactionCounts", "commentCount", "createdAt", "updatedAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Public comment or nested reply on a post.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "parentCommentId": { "type": "string", "maxLength": 128 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUsername": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "authorAvatarType": { "type": "string", "enum": ["library", "custom"] },
+        "authorAvatarId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "authorCustomAvatarUrl": { "type": "string", "maxLength": 400000 },
+        "authorCustomAvatarEffect": { "type": "string", "maxLength": 32 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "likeCount": { "type": "number" },
+        "isDeleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "postId", "parentCommentId", "authorId", "authorUsername", "authorAvatarType", "authorAvatarId", "content", "likeCount", "isDeleted", "createdAt", "updatedAt"]
+    },
+    "Reaction": {
+      "title": "Reaction",
+      "description": "User reaction on a post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "type": { "type": "string", "enum": ["like", "love", "haha", "sad", "angry"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "postId", "type", "createdAt"]
+    },
+    "CommentLike": {
+      "title": "CommentLike",
+      "description": "User like on a comment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "commentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "commentId", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "User report for unsafe post or comment content.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetType": { "type": "string", "enum": ["post", "comment"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reportedUserId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reportedUsername": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reporterUsername": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "reason": { "type": "string", "enum": ["spam", "harassment", "hate_speech", "threat", "pii_leak", "inappropriate", "other"] },
+        "details": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "resolvedBy": { "type": "string", "maxLength": 128 },
+        "resolutionNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "targetType", "targetId", "postId", "reportedUserId", "reportedUsername", "reporterId", "reporterUsername", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Official EE Department or Admin announcement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 3000 },
+        "category": { "type": "string", "enum": ["department", "academic", "organization", "event", "notice", "emergency"] },
+        "pinned": { "type": "boolean" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUsername": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "content", "category", "pinned", "authorId", "authorUsername", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Recipient-scoped user notification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorUsername": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "actorAvatarType": { "type": "string", "enum": ["library", "custom"] },
+        "actorAvatarId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "type": { "type": "string", "enum": ["comment", "reply", "reaction", "announcement", "moderation"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "postId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "recipientId", "actorId", "actorUsername", "actorAvatarType", "actorAvatarId", "type", "title", "message", "read", "createdAt"]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Global platform configuration controlled by the owner.",
+      "type": "object",
+      "properties": {
+        "postingEnabled": { "type": "boolean" },
+        "requirePostApproval": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "maxLength": 300 },
+        "profanityFilterEnabled": { "type": "boolean" },
+        "spamDetectionEnabled": { "type": "boolean" },
+        "maxImageSizeKb": { "type": "number" },
+        "blockedKeywords": { "type": "array" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postingEnabled", "requirePostApproval", "maintenanceMode", "profanityFilterEnabled", "spamDetectionEnabled", "maxImageSizeKb", "updatedBy", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable log of administrative and moderation actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorUsername": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "targetType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorId", "actorUsername", "actorRole", "action", "targetType", "targetId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public EE student identity profiles (no PII)."
+    },
+    "/privateUsers/{userId}": {
+      "schema": { "$ref": "#/entities/PrivateUserInfo" },
+      "description": "Private user PII restricted to account owner and admins."
+    },
+    "/usernames/{usernameLower}": {
+      "schema": { "$ref": "#/entities/UsernameClaim" },
+      "description": "Unique public username reservation index."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administrator role assignments."
+    },
+    "/moderators/{userId}": {
+      "schema": { "$ref": "#/entities/ModeratorRecord" },
+      "description": "Moderator role and granular permissions."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Freedom Wall post categories."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "Public posts bound to authenticated user accounts."
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Public comments and nested replies."
+    },
+    "/posts/{postId}/reactions/{userId}": {
+      "schema": { "$ref": "#/entities/Reaction" },
+      "description": "User reaction on a post."
+    },
+    "/posts/{postId}/comments/{commentId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/CommentLike" },
+      "description": "User like on a comment."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "User reports for posts and comments."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Official EE Department and Admin announcements."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Recipient-scoped notifications."
+    },
+    "/systemSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SystemSettings" },
+      "description": "Global owner-controlled system settings."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin and moderation audit trail."
+    }
+  }
+}

@@ -1,0 +1,285 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Flag,
+  Heart,
+  Laugh,
+  MessageSquare,
+  Pin,
+  Share2,
+  SmilePlus,
+  ThumbsUp,
+  Trash2,
+} from 'lucide-react';
+import { formatExactDate, formatRelativeTime } from '../lib/safety.ts';
+import { getPostReactionForUser, togglePostReaction } from '../lib/firestoreService.ts';
+import type { Post, PublicProfile, ReactionType } from '../types/index.ts';
+import { AvatarRenderer } from './AvatarRenderer.tsx';
+
+interface PostCardProps {
+  post: Post;
+  currentUserProfile: PublicProfile;
+  isAdminOrMod?: boolean;
+  reducedMotion?: boolean;
+  onOpenUser: (userId: string) => void;
+  onOpenPost: (post: Post) => void;
+  onReportPost: (post: Post) => void;
+  onDeletePost?: (post: Post) => void;
+  onPostUpdated?: (updated: Post) => void;
+}
+
+const REACTIONS: { type: ReactionType; label: string; emoji: string }[] = [
+  { type: 'like', label: 'Like', emoji: '👍' },
+  { type: 'love', label: 'Love', emoji: '❤️' },
+  { type: 'haha', label: 'Haha', emoji: '😂' },
+  { type: 'sad', label: 'Sad', emoji: '😢' },
+  { type: 'angry', label: 'Angry', emoji: '😡' },
+];
+
+export const PostCard: React.FC<PostCardProps> = ({
+  post,
+  currentUserProfile,
+  isAdminOrMod = false,
+  reducedMotion = false,
+  onOpenUser,
+  onOpenPost,
+  onReportPost,
+  onDeletePost,
+  onPostUpdated,
+}) => {
+  const [myReaction, setMyReaction] = useState<ReactionType | null>(null);
+  const [counts, setCounts] = useState(post.reactionCounts);
+  const [showPicker, setShowPicker] = useState(false);
+  const [reacting, setReacting] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setCounts(post.reactionCounts);
+  }, [post.reactionCounts]);
+
+  useEffect(() => {
+    let active = true;
+    getPostReactionForUser(post.id, currentUserProfile.userId).then((res) => {
+      if (active) setMyReaction(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [post.id, currentUserProfile.userId]);
+
+  const handleReact = async (type: ReactionType) => {
+    if (reacting) return;
+    setReacting(true);
+    setShowPicker(false);
+    try {
+      const res = await togglePostReaction({
+        post,
+        actor: currentUserProfile,
+        type,
+      });
+      setMyReaction(res.newReaction);
+      setCounts(res.counts);
+      if (onPostUpdated) {
+        onPostUpdated({ ...post, reactionCounts: res.counts });
+      }
+    } finally {
+      setReacting(false);
+    }
+  };
+
+  const handleShare = async () => {
+    const shareUrl = `${window.location.origin}/?post=${post.id}`;
+    const shareText = `@${post.authorUsername} on EE FREEDOM WALL: "${post.content.slice(0, 100)}"`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'EE FREEDOM WALL', text: shareText, url: shareUrl });
+      } else {
+        await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }
+    } catch {
+      // Share cancelled
+    }
+  };
+
+  const canDelete = isAdminOrMod || post.authorId === currentUserProfile.userId;
+  const activeReactionMeta = REACTIONS.find((r) => r.type === myReaction);
+
+  return (
+    <article className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 transition-colors">
+      {/* Author Header (Always displays registered public username & animated avatar) */}
+      <div className="flex items-start justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => onOpenUser(post.authorId)}
+          className="flex items-center gap-3 text-left group cursor-pointer min-w-0"
+        >
+          <AvatarRenderer
+            avatarType={post.authorAvatarType}
+            avatarId={post.authorAvatarId}
+            customAvatarUrl={post.authorCustomAvatarUrl}
+            customAvatarEffect={post.authorCustomAvatarEffect}
+            size="md"
+            animated={!reducedMotion}
+            alt={`@${post.authorUsername} avatar`}
+          />
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition truncate">
+                @{post.authorUsername}
+              </span>
+              {post.pinned && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                  <Pin className="w-3 h-3" /> Pinned
+                </span>
+              )}
+            </div>
+            <div
+              className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 flex-wrap"
+              title={formatExactDate(post.createdAt)}
+            >
+              <span>EE Student</span>
+              <span aria-hidden="true">·</span>
+              <span>{formatRelativeTime(post.createdAt)}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-medium text-slate-700 dark:text-slate-300">{post.categoryName}</span>
+            </div>
+          </div>
+        </button>
+
+        <div className="flex items-center gap-1 shrink-0">
+          {canDelete && onDeletePost && (
+            <button
+              type="button"
+              onClick={() => onDeletePost(post)}
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition cursor-pointer"
+              title="Delete post"
+              aria-label="Delete post"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onReportPost(post)}
+            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-amber-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            title="Report post"
+            aria-label="Report post"
+          >
+            <Flag className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Post Body */}
+      <div
+        onClick={() => onOpenPost(post)}
+        className="mt-3.5 space-y-3 cursor-pointer"
+      >
+        <p className="text-[15px] leading-relaxed text-slate-800 dark:text-slate-100 whitespace-pre-wrap break-words">
+          {post.content}
+        </p>
+
+        {post.imageUrl && (
+          <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950">
+            <img
+              src={post.imageUrl}
+              alt="Post attachment"
+              referrerPolicy="no-referrer"
+              className="w-full max-h-96 object-cover"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Reaction Breakdown Summary */}
+      {(counts?.total > 0 || post.commentCount > 0) && (
+        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center gap-2 font-mono">
+            {REACTIONS.filter((r) => (counts?.[r.type] || 0) > 0).map((r) => (
+              <span key={r.type} className="inline-flex items-center gap-1">
+                <span>{r.emoji}</span>
+                <span>{counts[r.type]}</span>
+              </span>
+            ))}
+            {counts?.total === 0 && <span>Be the first to react</span>}
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenPost(post)}
+            className="font-mono hover:text-slate-900 dark:hover:text-white cursor-pointer"
+          >
+            {post.commentCount} {post.commentCount === 1 ? 'comment' : 'comments'}
+          </button>
+        </div>
+      )}
+
+      {/* Action Bar */}
+      <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 relative">
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setShowPicker((v) => !v)}
+            className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              myReaction
+                ? 'bg-amber-50 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            {activeReactionMeta ? (
+              <span>{activeReactionMeta.emoji}</span>
+            ) : (
+              <ThumbsUp className="w-4 h-4" />
+            )}
+            <span>{activeReactionMeta ? activeReactionMeta.label : 'React'}</span>
+            <span className="font-mono text-[11px] opacity-80">{counts?.total || 0}</span>
+          </button>
+
+          {showPicker && (
+            <div className="absolute bottom-full left-0 mb-2 z-20 flex items-center gap-1 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-lg">
+              {REACTIONS.map((r) => (
+                <button
+                  key={r.type}
+                  type="button"
+                  onClick={() => handleReact(r.type)}
+                  className={`min-h-[38px] min-w-[38px] flex flex-col items-center justify-center rounded-xl px-2 py-1 text-base hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer ${
+                    myReaction === r.type ? 'bg-amber-100 dark:bg-amber-400/20' : ''
+                  }`}
+                  title={r.label}
+                >
+                  <span>{r.emoji}</span>
+                  <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                    {r.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onOpenPost(post)}
+          className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+        >
+          <MessageSquare className="w-4 h-4" />
+          <span>Comment</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleShare}
+          className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+        >
+          <Share2 className="w-4 h-4" />
+          <span>{copied ? 'Copied' : 'Share'}</span>
+        </button>
+
+        {/* Hidden icon references kept crisp */}
+        <span className="sr-only">
+          <Heart /><Laugh /><SmilePlus />
+        </span>
+      </div>
+    </article>
+  );
+};

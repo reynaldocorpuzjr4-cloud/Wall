@@ -1,0 +1,1295 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  ArrowLeft,
+  BarChart3,
+  Check,
+  Download,
+  Edit3,
+  Eye,
+  EyeOff,
+  FileText,
+  Flag,
+  Lock,
+  MessageSquareOff,
+  Pin,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings,
+  Shield,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+  UserCog,
+  Users,
+  UserX,
+  X,
+} from 'lucide-react';
+import {
+  adminDeleteCategory,
+  adminDeletePost,
+  adminFetchAllPosts,
+  adminFetchAllUsers,
+  adminFetchAuditLogs,
+  adminFetchModerators,
+  adminFetchReports,
+  adminResolveReport,
+  adminRevokeModerator,
+  adminSaveCategory,
+  adminSaveModerator,
+  adminSaveSystemSettings,
+  adminToggleUserSuspension,
+  adminUpdatePost,
+} from '../lib/firestoreService.ts';
+import { googleAuthProvider, auth, signInWithPopup } from '../lib/firebase.ts';
+import { formatExactDate } from '../lib/safety.ts';
+import type {
+  AuditLog,
+  Category,
+  ModeratorPermissions,
+  ModeratorRecord,
+  Post,
+  PostStatus,
+  PrivateUserInfo,
+  PublicProfile,
+  Report,
+  SystemSettings,
+} from '../types/index.ts';
+import { AvatarRenderer } from './AvatarRenderer.tsx';
+
+type AdminTab =
+  | 'analytics'
+  | 'posts'
+  | 'users'
+  | 'reports'
+  | 'moderators'
+  | 'settings'
+  | 'audit';
+
+interface AdminDashboardProps {
+  profile: PublicProfile;
+  isAdmin: boolean;
+  isOwner: boolean;
+  isModerator: boolean;
+  categories: Category[];
+  settings: SystemSettings;
+  onRefreshWall: () => void;
+  onBackToWall: () => void;
+}
+
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({
+  profile,
+  isAdmin,
+  isOwner,
+  isModerator,
+  categories,
+  settings,
+  onRefreshWall,
+  onBackToWall,
+}) => {
+  const [tab, setTab] = useState<AdminTab>('analytics');
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [publicUsers, setPublicUsers] = useState<PublicProfile[]>([]);
+  const [privateUsers, setPrivateUsers] = useState<PrivateUserInfo[]>([]);
+  const [reports, setReports] = useState<Report[]>([]);
+  const [moderators, setModerators] = useState<ModeratorRecord[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Filters & Sub-editors
+  const [postFilter, setPostFilter] = useState<'all' | PostStatus>('all');
+  const [editingPost, setEditingPost] = useState<Post | null>(null);
+  const [editPostText, setEditPostText] = useState('');
+  const [userSearch, setUserSearch] = useState('');
+  const [selectedAdminUser, setSelectedAdminUser] = useState<PublicProfile | null>(null);
+  const [timeframe, setTimeframe] = useState<'daily' | 'weekly' | 'monthly'>('daily');
+
+  // Category editor
+  const [catName, setCatName] = useState('');
+  const [catDesc, setCatDesc] = useState('');
+
+  // Settings form state
+  const [draftSettings, setDraftSettings] = useState<SystemSettings>(settings);
+  const [keywordInput, setKeywordInput] = useState((settings.blockedKeywords || []).join(', '));
+  const [settingsSavedMsg, setSettingsSavedMsg] = useState('');
+
+  // Moderator grant state
+  const [modTargetId, setModTargetId] = useState('');
+  const [modPerms, setModPerms] = useState<ModeratorPermissions>({
+    approvePosts: true,
+    deletePosts: true,
+    manageComments: true,
+    reviewReports: true,
+    suspendUsers: false,
+  });
+
+  useEffect(() => {
+    setDraftSettings(settings);
+    setKeywordInput((settings.blockedKeywords || []).join(', '));
+  }, [settings]);
+
+  const loadAllAdminData = async () => {
+    setLoading(true);
+    try {
+      const [allPosts, userBundle, allReports, allMods, allLogs] = await Promise.all([
+        adminFetchAllPosts(),
+        adminFetchAllUsers(),
+        adminFetchReports(),
+        adminFetchModerators(),
+        isAdmin ? adminFetchAuditLogs() : Promise.resolve([]),
+      ]);
+      setPosts(allPosts);
+      setPublicUsers(userBundle.publicProfiles);
+      setPrivateUsers(userBundle.privateUsers);
+      setReports(allReports);
+      setModerators(allMods);
+      setAuditLogs(allLogs);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isAdmin || isModerator) {
+      loadAllAdminData();
+    }
+  }, [isAdmin, isModerator]);
+
+  const actorRoleLabel = isOwner ? 'Owner' : isAdmin ? 'EE Admin' : 'EE Moderator';
+
+  // Analytics Computations
+  const analytics = useMemo(() => {
+    const approved = posts.filter((p) => p.status === 'approved').length;
+    const pending = posts.filter((p) => p.status === 'pending').length;
+    const rejected = posts.filter((p) => p.status === 'rejected').length;
+    const totalComments = posts.reduce((acc, p) => acc + (p.commentCount || 0), 0);
+    const totalReactions = posts.reduce((acc, p) => acc + (p.reactionCounts?.total || 0), 0);
+
+    // Category popularity
+    const catCounts: Record<string, number> = {};
+    posts.forEach((p) => {
+      catCounts[p.categoryName] = (catCounts[p.categoryName] || 0) + 1;
+    });
+    const topCategories = Object.entries(catCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6);
+
+    const trendingPosts = [...posts]
+      .filter((p) => p.status === 'approved')
+      .sort(
+        (a, b) =>
+          (b.reactionCounts?.total || 0) +
+          (b.commentCount || 0) * 2 -
+          ((a.reactionCounts?.total || 0) + (a.commentCount || 0) * 2),
+      )
+      .slice(0, 5);
+
+    // Activity buckets
+    const buckets: { label: string; count: number }[] = [];
+    const now = Date.now();
+    if (timeframe === 'daily') {
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now - i * 86400000);
+        const key = d.toLocaleDateString('en-US', { weekday: 'short' });
+        const start = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+        const end = start + 86400000;
+        const count = posts.filter((p) => {
+          const sec = (p.createdAt as { seconds?: number })?.seconds;
+          const ms = sec ? sec * 1000 : 0;
+          return ms >= start && ms < end;
+        }).length;
+        buckets.push({ label: key, count });
+      }
+    } else if (timeframe === 'weekly') {
+      for (let i = 3; i >= 0; i--) {
+        const start = now - (i + 1) * 7 * 86400000;
+        const end = now - i * 7 * 86400000;
+        const count = posts.filter((p) => {
+          const sec = (p.createdAt as { seconds?: number })?.seconds;
+          const ms = sec ? sec * 1000 : 0;
+          return ms >= start && ms < end;
+        }).length;
+        buckets.push({ label: `Wk -${i}`, count });
+      }
+    } else {
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date();
+        d.setMonth(d.getMonth() - i);
+        const label = d.toLocaleDateString('en-US', { month: 'short' });
+        const count = posts.filter((p) => {
+          const sec = (p.createdAt as { seconds?: number })?.seconds;
+          if (!sec) return false;
+          const pd = new Date(sec * 1000);
+          return pd.getMonth() === d.getMonth() && pd.getFullYear() === d.getFullYear();
+        }).length;
+        buckets.push({ label, count });
+      }
+    }
+
+    return {
+      approved,
+      pending,
+      rejected,
+      totalComments,
+      totalReactions,
+      topCategories,
+      trendingPosts,
+      buckets,
+    };
+  }, [posts, timeframe]);
+
+  // Security Gate: Admin Login / Access Denied for non-privileged accounts
+  if (!isAdmin && !isModerator) {
+    return (
+      <div className="max-w-lg mx-auto py-12 px-4">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center space-y-5">
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-[#0A192F] text-amber-400 flex items-center justify-center">
+            <Lock className="w-7 h-7" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+              Restricted Admin Portal
+            </h1>
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+              Public registration as an administrator is disabled. Sign in with the authorized Owner Google account or an assigned Moderator account.
+            </p>
+          </div>
+          <div className="space-y-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => signInWithPopup(auth, googleAuthProvider)}
+              className="w-full rounded-xl bg-[#0A192F] dark:bg-amber-400 px-5 py-3 text-sm font-bold text-white dark:text-slate-950 hover:opacity-90 cursor-pointer"
+            >
+              Sign In with Authorized Admin Account
+            </button>
+            <button
+              type="button"
+              onClick={onBackToWall}
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-5 py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+            >
+              Return to EE FREEDOM WALL
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const privateByUid = new Map(privateUsers.map((u) => [u.userId, u]));
+  const filteredPosts = posts.filter((p) => postFilter === 'all' || p.status === postFilter);
+  const filteredUsers = publicUsers.filter((u) => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return true;
+    const priv = privateByUid.get(u.userId);
+    return (
+      u.username.toLowerCase().includes(q) ||
+      u.userId.toLowerCase().includes(q) ||
+      (priv?.email || '').toLowerCase().includes(q) ||
+      (priv?.firstName || '').toLowerCase().includes(q) ||
+      (priv?.lastName || '').toLowerCase().includes(q)
+    );
+  });
+
+  const handleExportData = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      totalUsers: publicUsers.length,
+      totalPosts: posts.length,
+      posts: posts.map((p) => ({
+        id: p.id,
+        authorUsername: p.authorUsername,
+        category: p.categoryName,
+        status: p.status,
+        content: p.content,
+        reactions: p.reactionCounts?.total || 0,
+        comments: p.commentCount,
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ee-freedom-wall-export-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const navItems: { id: AdminTab; label: string; icon: React.ReactNode; adminOnly?: boolean }[] = [
+    { id: 'analytics', label: 'Analytics', icon: <BarChart3 className="w-4 h-4" /> },
+    { id: 'posts', label: 'Posts & Categories', icon: <FileText className="w-4 h-4" /> },
+    { id: 'users', label: 'User Management', icon: <Users className="w-4 h-4" /> },
+    { id: 'reports', label: 'Reports', icon: <Flag className="w-4 h-4" /> },
+    { id: 'moderators', label: 'Moderators', icon: <UserCog className="w-4 h-4" />, adminOnly: true },
+    { id: 'settings', label: 'System Settings', icon: <Settings className="w-4 h-4" />, adminOnly: true },
+    { id: 'audit', label: 'Audit Logs', icon: <Activity className="w-4 h-4" />, adminOnly: true },
+  ];
+
+  const maxBucket = Math.max(1, ...analytics.buckets.map((b) => b.count));
+
+  return (
+    <div className="max-w-7xl mx-auto space-y-6">
+      {/* Admin Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#0A192F] text-white p-5">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-lg font-extrabold tracking-tight">
+              EE FREEDOM WALL — Admin Control Center
+            </h1>
+            <p className="text-xs text-slate-300">
+              Signed in as @{profile.username} · {actorRoleLabel}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={loadAllAdminData}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+          <button
+            type="button"
+            onClick={onBackToWall}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-300 cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Exit to Wall
+          </button>
+        </div>
+      </div>
+
+      {/* Navigation Tabs */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        {navItems
+          .filter((item) => !item.adminOnly || isAdmin)
+          .map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
+                tab === item.id
+                  ? 'bg-[#0A192F] dark:bg-amber-400 text-white dark:text-slate-950'
+                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              {item.icon}
+              {item.label}
+            </button>
+          ))}
+      </div>
+
+      {/* 1. ANALYTICS DASHBOARD */}
+      {tab === 'analytics' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+            {[
+              ['Registered Users', publicUsers.length],
+              ['Total Submissions', posts.length],
+              ['Approved Posts', analytics.approved],
+              ['Rejected Posts', analytics.rejected],
+              ['Total Comments', analytics.totalComments],
+              ['Total Reactions', analytics.totalReactions],
+            ].map(([label, val]) => (
+              <div
+                key={String(label)}
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4"
+              >
+                <div className="font-mono text-2xl font-bold text-slate-900 dark:text-white">
+                  {val}
+                </div>
+                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{label}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Interactive Activity Bar Chart */}
+            <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                    Submission Activity
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Post volume across selected timeframe
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+                  {(['daily', 'weekly', 'monthly'] as const).map((tf) => (
+                    <button
+                      key={tf}
+                      type="button"
+                      onClick={() => setTimeframe(tf)}
+                      className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize cursor-pointer ${
+                        timeframe === tf
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-500'
+                      }`}
+                    >
+                      {tf}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="h-52 flex items-end gap-3 pt-4">
+                {analytics.buckets.map((b) => {
+                  const pct = Math.max(8, Math.round((b.count / maxBucket) * 100));
+                  return (
+                    <div key={b.label} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
+                      <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        {b.count}
+                      </span>
+                      <div className="w-full max-w-[44px] flex-1 flex items-end">
+                        <div
+                          style={{ height: `${pct}%` }}
+                          className="w-full rounded-t-xl bg-[#0A192F] dark:bg-amber-400 transition-all"
+                        />
+                      </div>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">{b.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Popular Categories & Trending */}
+            <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Popular Categories
+              </h2>
+              <div className="space-y-3">
+                {analytics.topCategories.length === 0 ? (
+                  <p className="text-xs text-slate-500">No category activity yet.</p>
+                ) : (
+                  analytics.topCategories.map(([cat, count]) => {
+                    const maxCat = analytics.topCategories[0][1] || 1;
+                    const widthPct = Math.round((count / maxCat) * 100);
+                    return (
+                      <div key={cat} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-slate-700 dark:text-slate-200">{cat}</span>
+                          <span className="font-mono font-semibold text-slate-500">{count}</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                          <div
+                            style={{ width: `${widthPct}%` }}
+                            className="h-full rounded-full bg-amber-400"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                  Top Trending Posts
+                </h3>
+                {analytics.trendingPosts.map((tp) => (
+                  <div key={tp.id} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="truncate text-slate-700 dark:text-slate-200">
+                      <strong>@{tp.authorUsername}:</strong> {tp.content}
+                    </span>
+                    <span className="font-mono text-amber-600 dark:text-amber-400 shrink-0">
+                      {(tp.reactionCounts?.total || 0) + tp.commentCount} eng
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 2. POST & CATEGORY MANAGEMENT */}
+      {tab === 'posts' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-8 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+                {(['all', 'approved', 'pending', 'rejected', 'hidden'] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setPostFilter(st)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize cursor-pointer ${
+                      postFilter === st
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
+              <span className="font-mono text-xs text-slate-500">{filteredPosts.length} posts</span>
+            </div>
+
+            {editingPost && (
+              <div className="rounded-2xl border border-amber-400 bg-white dark:bg-slate-900 p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-900 dark:text-white">
+                    Editing Post by @{editingPost.authorUsername}
+                  </span>
+                  <button type="button" onClick={() => setEditingPost(null)} className="text-slate-400 cursor-pointer">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <textarea
+                  rows={3}
+                  value={editPostText}
+                  onChange={(e) => setEditPostText(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 text-sm text-slate-900 dark:text-white"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await adminUpdatePost(
+                      editingPost.id,
+                      { content: editPostText },
+                      profile,
+                      actorRoleLabel,
+                      'EDIT_POST',
+                    );
+                    setEditingPost(null);
+                    await loadAllAdminData();
+                    onRefreshWall();
+                  }}
+                  className="rounded-xl bg-[#0A192F] dark:bg-amber-400 px-4 py-2 text-xs font-bold text-white dark:text-slate-950 cursor-pointer"
+                >
+                  Save Edit
+                </button>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              {filteredPosts.map((post) => (
+                <div
+                  key={post.id}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <AvatarRenderer
+                        avatarType={post.authorAvatarType}
+                        avatarId={post.authorAvatarId}
+                        customAvatarUrl={post.authorCustomAvatarUrl}
+                        size="sm"
+                      />
+                      <div>
+                        <div className="text-xs font-bold text-slate-900 dark:text-white">
+                          @{post.authorUsername} · <span className="text-amber-600">{post.status.toUpperCase()}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {post.categoryName} · {formatExactDate(post.createdAt)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1">
+                      {post.status !== 'approved' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await adminUpdatePost(post.id, { status: 'approved' }, profile, actorRoleLabel, 'APPROVE_POST');
+                            await loadAllAdminData();
+                            onRefreshWall();
+                          }}
+                          className="rounded-lg bg-emerald-600 text-white px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                        >
+                          Approve
+                        </button>
+                      )}
+                      {post.status !== 'rejected' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await adminUpdatePost(post.id, { status: 'rejected' }, profile, actorRoleLabel, 'REJECT_POST');
+                            await loadAllAdminData();
+                            onRefreshWall();
+                          }}
+                          className="rounded-lg bg-rose-600 text-white px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                        >
+                          Reject
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await adminUpdatePost(
+                            post.id,
+                            { status: post.status === 'hidden' ? 'approved' : 'hidden' },
+                            profile,
+                            actorRoleLabel,
+                            post.status === 'hidden' ? 'RESTORE_POST' : 'HIDE_POST',
+                          );
+                          await loadAllAdminData();
+                          onRefreshWall();
+                        }}
+                        className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                        title={post.status === 'hidden' ? 'Restore post' : 'Hide post'}
+                      >
+                        {post.status === 'hidden' ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await adminUpdatePost(post.id, { pinned: !post.pinned }, profile, actorRoleLabel, post.pinned ? 'UNPIN_POST' : 'PIN_POST');
+                          await loadAllAdminData();
+                          onRefreshWall();
+                        }}
+                        className={`p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer ${post.pinned ? 'text-amber-500' : 'text-slate-500'}`}
+                        title={post.pinned ? 'Unpin post' : 'Pin post'}
+                      >
+                        <Pin className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await adminUpdatePost(post.id, { commentsDisabled: !post.commentsDisabled }, profile, actorRoleLabel, 'TOGGLE_COMMENTS');
+                          await loadAllAdminData();
+                          onRefreshWall();
+                        }}
+                        className={`p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer ${post.commentsDisabled ? 'text-rose-500' : 'text-slate-500'}`}
+                        title={post.commentsDisabled ? 'Enable comments' : 'Disable comments'}
+                      >
+                        <MessageSquareOff className="w-3.5 h-3.5" />
+                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingPost(post);
+                            setEditPostText(post.content);
+                          }}
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 cursor-pointer"
+                          title="Edit post"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await adminDeletePost(post.id, profile, actorRoleLabel);
+                          await loadAllAdminData();
+                          onRefreshWall();
+                        }}
+                        className="p-1.5 rounded-lg border border-red-200 dark:border-red-900 text-red-600 cursor-pointer"
+                        title="Delete permanently"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
+                    {post.content}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Categories Manager */}
+          <div className="lg:col-span-4 space-y-4">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Manage Categories ({categories.length})
+              </h2>
+              {isAdmin && (
+                <div className="space-y-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                  <input
+                    type="text"
+                    value={catName}
+                    onChange={(e) => setCatName(e.target.value)}
+                    placeholder="New category name"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+                  />
+                  <input
+                    type="text"
+                    value={catDesc}
+                    onChange={(e) => setCatDesc(e.target.value)}
+                    placeholder="Short description"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!catName.trim()) return;
+                      const slug = catName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
+                      await adminSaveCategory({
+                        category: {
+                          id: slug,
+                          name: catName.trim(),
+                          slug: slug.replace(/_/g, '-'),
+                          description: catDesc.trim(),
+                          sortOrder: categories.length + 1,
+                          isActive: true,
+                        },
+                        isNew: true,
+                        actor: profile,
+                      });
+                      setCatName('');
+                      setCatDesc('');
+                      onRefreshWall();
+                    }}
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-3 py-2 text-xs font-bold text-white dark:text-slate-950 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Add Category
+                  </button>
+                </div>
+              )}
+
+              <div className="space-y-2 max-h-[460px] overflow-y-auto">
+                {categories.map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 dark:border-slate-800 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                        {cat.name}
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate">{cat.slug}</div>
+                    </div>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await adminDeleteCategory(cat.id, profile);
+                          onRefreshWall();
+                        }}
+                        className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                        title="Delete category"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. USER MANAGEMENT & RESTRICTED PRIVATE INFO */}
+      {tab === 'users' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-8 space-y-4">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="Search by @username, real name, email, or account ID..."
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-10 pr-4 py-2.5 text-sm text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                    <th className="py-3 px-4 font-semibold">Student</th>
+                    <th className="py-3 px-4 font-semibold">Private Name / Email</th>
+                    <th className="py-3 px-4 font-semibold text-right">Posts</th>
+                    <th className="py-3 px-4 font-semibold">Status</th>
+                    <th className="py-3 px-4 font-semibold text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredUsers.map((u) => {
+                    const priv = privateByUid.get(u.userId);
+                    return (
+                      <tr key={u.userId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <td className="py-3 px-4">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedAdminUser(u)}
+                            className="flex items-center gap-2.5 text-left cursor-pointer"
+                          >
+                            <AvatarRenderer
+                              avatarType={u.avatarType}
+                              avatarId={u.avatarId}
+                              customAvatarUrl={u.customAvatarUrl}
+                              size="sm"
+                            />
+                            <div>
+                              <div className="font-bold text-slate-900 dark:text-white">
+                                @{u.username}
+                              </div>
+                              <div className="text-[11px] text-slate-400">{u.roleBadge}</div>
+                            </div>
+                          </button>
+                        </td>
+                        <td className="py-3 px-4">
+                          {isAdmin && priv ? (
+                            <div>
+                              <div className="font-semibold text-slate-800 dark:text-slate-200">
+                                {priv.firstName} {priv.lastName}
+                              </div>
+                              <div className="text-[11px] text-slate-500">{priv.email}</div>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">Restricted to Admin</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono">{u.totalPosts}</td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`font-semibold ${
+                              u.accountStatus === 'active'
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            {u.accountStatus}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await adminToggleUserSuspension(
+                                u.userId,
+                                u.accountStatus === 'active' ? 'suspended' : 'active',
+                                profile,
+                                actorRoleLabel,
+                              );
+                              await loadAllAdminData();
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                          >
+                            {u.accountStatus === 'active' ? (
+                              <>
+                                <UserX className="w-3.5 h-3.5 text-rose-500" /> Suspend
+                              </>
+                            ) : (
+                              <>
+                                <UserCheck className="w-3.5 h-3.5 text-emerald-500" /> Reactivate
+                              </>
+                            )}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Restricted Account Inspector */}
+          <div className="lg:col-span-4">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <div className="flex items-center gap-2">
+                <Shield className="w-4 h-4 text-amber-500" />
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Administrative Account Inspector
+                </h2>
+              </div>
+              {selectedAdminUser ? (
+                (() => {
+                  const priv = privateByUid.get(selectedAdminUser.userId);
+                  const userPosts = posts.filter((p) => p.authorId === selectedAdminUser.userId);
+                  return (
+                    <div className="space-y-3 text-xs">
+                      <div className="flex items-center gap-3">
+                        <AvatarRenderer
+                          avatarType={selectedAdminUser.avatarType}
+                          avatarId={selectedAdminUser.avatarId}
+                          customAvatarUrl={selectedAdminUser.customAvatarUrl}
+                          size="lg"
+                        />
+                        <div>
+                          <div className="text-sm font-bold text-slate-900 dark:text-white">
+                            @{selectedAdminUser.username}
+                          </div>
+                          <div className="text-slate-500">{selectedAdminUser.roleBadge}</div>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <div><strong>Account ID:</strong> <span className="font-mono">{selectedAdminUser.userId}</span></div>
+                        {isAdmin && priv && (
+                          <>
+                            <div><strong>Real Name:</strong> {priv.firstName} {priv.middleName || ''} {priv.lastName}</div>
+                            <div><strong>Verified Email:</strong> {priv.email}</div>
+                            <div><strong>Private Record Status:</strong> {priv.accountStatus}</div>
+                          </>
+                        )}
+                        <div><strong>Registered:</strong> {formatExactDate(selectedAdminUser.createdAt)}</div>
+                        <div><strong>Post History:</strong> {userPosts.length} submissions</div>
+                      </div>
+                    </div>
+                  );
+                })()
+              ) : (
+                <p className="text-xs text-slate-500">
+                  Select a user row to inspect verified account details, registration date, and post history.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 4. REPORTS MANAGEMENT */}
+      {tab === 'reports' && (
+        <div className="space-y-3">
+          {reports.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500">
+              No community reports filed.
+            </div>
+          ) : (
+            reports.map((rep) => (
+              <div
+                key={rep.id}
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div className="space-y-1">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white">
+                    {rep.targetType.toUpperCase()} Report · {rep.reason.replace('_', ' ')} ·{' '}
+                    <span className="text-amber-600">{rep.status.toUpperCase()}</span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    Reported user: <strong>@{rep.reportedUsername}</strong> · Filed by @{rep.reporterUsername}
+                  </p>
+                  {rep.details && <p className="text-xs text-slate-500">&ldquo;{rep.details}&rdquo;</p>}
+                </div>
+                {rep.status === 'open' && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await adminResolveReport({
+                          reportId: rep.id,
+                          status: 'resolved',
+                          resolutionNote: 'Action taken by moderation team',
+                          actor: profile,
+                          actorRole: actorRoleLabel,
+                        });
+                        await loadAllAdminData();
+                      }}
+                      className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      Mark Resolved
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await adminResolveReport({
+                          reportId: rep.id,
+                          status: 'dismissed',
+                          resolutionNote: 'No violation found',
+                          actor: profile,
+                          actorRole: actorRoleLabel,
+                        });
+                        await loadAllAdminData();
+                      }}
+                      className="rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* 5. MODERATOR MANAGEMENT */}
+      {tab === 'moderators' && isAdmin && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              Assign Moderator Role
+            </h2>
+            <select
+              value={modTargetId}
+              onChange={(e) => setModTargetId(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-white"
+            >
+              <option value="">Select registered student...</option>
+              {publicUsers
+                .filter((u) => u.userId !== profile.userId)
+                .map((u) => (
+                  <option key={u.userId} value={u.userId}>
+                    @{u.username} ({u.roleBadge})
+                  </option>
+                ))}
+            </select>
+
+            <div className="space-y-2 text-xs">
+              {(
+                [
+                  ['approvePosts', 'Approve / reject posts'],
+                  ['deletePosts', 'Hide / delete violating posts'],
+                  ['manageComments', 'Moderate comments'],
+                  ['reviewReports', 'Resolve user reports'],
+                  ['suspendUsers', 'Suspend / reactivate accounts'],
+                ] as const
+              ).map(([k, label]) => (
+                <label key={k} className="flex items-center justify-between py-1 cursor-pointer">
+                  <span className="text-slate-700 dark:text-slate-300">{label}</span>
+                  <input
+                    type="checkbox"
+                    checked={modPerms[k]}
+                    onChange={(e) => setModPerms((p) => ({ ...p, [k]: e.target.checked }))}
+                    className="accent-amber-400"
+                  />
+                </label>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={async () => {
+                const target = publicUsers.find((u) => u.userId === modTargetId);
+                if (!target) return;
+                await adminSaveModerator({
+                  targetUser: target,
+                  permissions: modPerms,
+                  actor: profile,
+                });
+                setModTargetId('');
+                await loadAllAdminData();
+              }}
+              className="w-full rounded-xl bg-[#0A192F] dark:bg-amber-400 px-4 py-2.5 text-xs font-bold text-white dark:text-slate-950 cursor-pointer"
+            >
+              Grant Moderator Permissions
+            </button>
+          </div>
+
+          <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              Active Moderators ({moderators.length})
+            </h2>
+            {moderators.length === 0 ? (
+              <p className="text-xs text-slate-500">No moderators assigned yet.</p>
+            ) : (
+              moderators.map((mod) => {
+                const targetProf = publicUsers.find((u) => u.userId === mod.userId);
+                return (
+                  <div
+                    key={mod.userId}
+                    className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 p-3.5"
+                  >
+                    <div>
+                      <div className="text-sm font-bold text-slate-900 dark:text-white">
+                        @{mod.username}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Permissions:{' '}
+                        {Object.entries(mod.permissions)
+                          .filter(([, v]) => v)
+                          .map(([k]) => k)
+                          .join(', ')}
+                      </div>
+                    </div>
+                    {targetProf && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await adminRevokeModerator(targetProf, profile);
+                          await loadAllAdminData();
+                        }}
+                        className="rounded-xl border border-red-200 dark:border-red-900 px-3 py-1.5 text-xs font-semibold text-red-600 cursor-pointer"
+                      >
+                        Revoke
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 6. SYSTEM SETTINGS */}
+      {tab === 'settings' && isAdmin && (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                Platform System Settings
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Configure posting modes, moderation filters, upload limits, and maintenance mode
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleExportData}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              Export Data (JSON)
+            </button>
+          </div>
+
+          {settingsSavedMsg && (
+            <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 px-4 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
+              {settingsSavedMsg}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            {(
+              [
+                ['postingEnabled', 'Enable New Post Submissions'],
+                ['requirePostApproval', 'Require Manual Moderator Approval Before Publishing'],
+                ['maintenanceMode', 'Enable Maintenance Mode (Pause Public Feed)'],
+                ['profanityFilterEnabled', 'Automatic Profanity Filter'],
+                ['spamDetectionEnabled', 'Automatic Spam & Duplicate Detection'],
+              ] as const
+            ).map(([field, label]) => (
+              <label
+                key={field}
+                className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 p-4 cursor-pointer"
+              >
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">{label}</span>
+                <input
+                  type="checkbox"
+                  checked={draftSettings[field]}
+                  onChange={(e) =>
+                    setDraftSettings((s) => ({ ...s, [field]: e.target.checked }))
+                  }
+                  className="accent-amber-400"
+                />
+              </label>
+            ))}
+
+            <label className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-1.5">
+              <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+                Max Post Image Upload Size (KB)
+              </span>
+              <input
+                type="number"
+                min={50}
+                max={2048}
+                value={draftSettings.maxImageSizeKb}
+                onChange={(e) =>
+                  setDraftSettings((s) => ({
+                    ...s,
+                    maxImageSizeKb: Math.max(50, Math.min(2048, parseInt(e.target.value, 10) || 350)),
+                  }))
+                }
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-sm font-mono"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="space-y-1.5">
+              <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Blocked Keywords (comma-separated)
+              </span>
+              <input
+                type="text"
+                value={keywordInput}
+                onChange={(e) => setKeywordInput(e.target.value)}
+                placeholder="scam, phishing, leaked_exam"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white"
+              />
+            </label>
+            <label className="space-y-1.5">
+              <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Maintenance Mode Banner Message
+              </span>
+              <input
+                type="text"
+                maxLength={300}
+                value={draftSettings.maintenanceMessage || ''}
+                onChange={(e) =>
+                  setDraftSettings((s) => ({ ...s, maintenanceMessage: e.target.value }))
+                }
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white"
+              />
+            </label>
+          </div>
+
+          <button
+            type="button"
+            onClick={async () => {
+              const keywords = keywordInput
+                .split(',')
+                .map((k) => k.trim())
+                .filter(Boolean)
+                .slice(0, 50);
+              const next: SystemSettings = {
+                ...draftSettings,
+                blockedKeywords: keywords,
+              };
+              await adminSaveSystemSettings(next, profile);
+              setSettingsSavedMsg('System settings saved and logged.');
+              onRefreshWall();
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-5 py-2.5 text-sm font-bold text-white dark:text-slate-950 cursor-pointer"
+          >
+            <Check className="w-4 h-4" />
+            Save System Settings
+          </button>
+        </div>
+      )}
+
+      {/* 7. IMMUTABLE AUDIT LOGS */}
+      {tab === 'audit' && isAdmin && (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                <th className="py-3 px-4 font-semibold">Timestamp</th>
+                <th className="py-3 px-4 font-semibold">Actor</th>
+                <th className="py-3 px-4 font-semibold">Action</th>
+                <th className="py-3 px-4 font-semibold">Target</th>
+                <th className="py-3 px-4 font-semibold">Details</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {auditLogs.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-8 text-center text-slate-500">
+                    No audit log entries recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                auditLogs.map((log) => (
+                  <tr key={log.id}>
+                    <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">
+                      {formatExactDate(log.createdAt)}
+                    </td>
+                    <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">
+                      @{log.actorUsername} ({log.actorRole})
+                    </td>
+                    <td className="py-3 px-4 font-mono text-amber-600 dark:text-amber-400">
+                      {log.action}
+                    </td>
+                    <td className="py-3 px-4 font-mono text-slate-500">
+                      {log.targetType}/{log.targetId.slice(0, 10)}
+                    </td>
+                    <td className="py-3 px-4 text-slate-600 dark:text-slate-300 max-w-xs truncate">
+                      {log.details}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};

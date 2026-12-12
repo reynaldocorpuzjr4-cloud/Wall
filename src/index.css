@@ -1,0 +1,124 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Outfit', system-ui, sans-serif;
+    --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  body {
+    font-family: var(--font-body);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Avatar Keyframe Animations (60fps compositor-safe transforms & opacity) */
+@keyframes ee-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.08); }
+}
+
+@keyframes ee-head-bob {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-2.5px) rotate(1.2deg); }
+}
+
+@keyframes ee-head-tilt {
+  0%, 100% { transform: rotate(-1.5deg) translateY(0px); }
+  50% { transform: rotate(2deg) translateY(-2px); }
+}
+
+@keyframes ee-float-prop {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3.5px); }
+}
+
+@keyframes ee-glow-pulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.98); }
+  50% { opacity: 0.9; transform: scale(1.04); }
+}
+
+@keyframes ee-visor-scan {
+  0%, 100% { transform: translateX(-8px); opacity: 0.35; }
+  50% { transform: translateX(8px); opacity: 0.9; }
+}
+
+@keyframes ee-spark-flicker {
+  0%, 100% { opacity: 0.85; transform: scale(1) rotate(0deg); }
+  35% { opacity: 1; transform: scale(1.12) rotate(6deg); }
+  70% { opacity: 0.6; transform: scale(0.94) rotate(-4deg); }
+}
+
+.ee-anim-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ee-blink 4.2s infinite ease-in-out;
+}
+
+.ee-anim-head-bob {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: ee-head-bob 3.6s infinite ease-in-out;
+}
+
+.ee-anim-head-tilt {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: ee-head-tilt 4.4s infinite ease-in-out;
+}
+
+.ee-anim-float {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ee-float-prop 2.9s infinite ease-in-out;
+}
+
+.ee-anim-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ee-glow-pulse 2.6s infinite ease-in-out;
+}
+
+.ee-anim-scan {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ee-visor-scan 2.4s infinite ease-in-out;
+}
+
+.ee-anim-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ee-spark-flicker 1.8s infinite ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ee-anim-blink,
+  .ee-anim-head-bob,
+  .ee-anim-head-tilt,
+  .ee-anim-float,
+  .ee-anim-glow,
+  .ee-anim-scan,
+  .ee-anim-spark {
+    animation: none !important;
+  }
+}
+
+.ee-reduced-motion .ee-anim-blink,
+.ee-reduced-motion .ee-anim-head-bob,
+.ee-reduced-motion .ee-anim-head-tilt,
+.ee-reduced-motion .ee-anim-float,
+.ee-reduced-motion .ee-anim-glow,
+.ee-reduced-motion .ee-anim-scan,
+.ee-reduced-motion .ee-anim-spark {
+  animation: none !important;
+}

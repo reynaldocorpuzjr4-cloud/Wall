@@ -1,0 +1,1013 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import {
+  Bell,
+  Compass,
+  Flame,
+  Home,
+  LayoutGrid,
+  Megaphone,
+  Moon,
+  PenSquare,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  TrendingUp,
+  User as UserIcon,
+  Wrench,
+} from 'lucide-react';
+import { AdminDashboard } from './components/AdminDashboard.tsx';
+import { AuthScreen } from './components/AuthScreen.tsx';
+import { AvatarRenderer } from './components/AvatarRenderer.tsx';
+import { CreatePostView } from './components/CreatePostView.tsx';
+import { EditProfileAndStudio } from './components/EditProfileAndStudio.tsx';
+import { LegalPages } from './components/LegalPages.tsx';
+import {
+  AnnouncementsView,
+  NotificationsView,
+} from './components/NotificationsAndAnnouncements.tsx';
+import { OfflineIndicator } from './components/OfflineIndicator.tsx';
+import { PostCard } from './components/PostCard.tsx';
+import { PostDetailView } from './components/PostDetailView.tsx';
+import { ProfileSetupWizard } from './components/ProfileSetupWizard.tsx';
+import { PublicProfileView } from './components/PublicProfileView.tsx';
+import { PWAInstallButton } from './components/PWAInstallButton.tsx';
+import { ReportModal } from './components/ReportModal.tsx';
+import { auth, testConnection } from './lib/firebase.ts';
+import {
+  adminDeletePost,
+  ensureOwnerBootstrap,
+  fetchAnnouncements,
+  fetchApprovedPosts,
+  fetchMyNotifications,
+  getPublicProfile,
+  getUserRoleFlags,
+  loadCategories,
+  loadSystemSettings,
+  seedDefaultCategoriesIfAdmin,
+} from './lib/firestoreService.ts';
+import { DEFAULT_CATEGORIES, DEFAULT_SYSTEM_SETTINGS } from './lib/safety.ts';
+import type {
+  Announcement,
+  AppRoute,
+  Category,
+  Comment,
+  NotificationItem,
+  Post,
+  PublicProfile,
+  SystemSettings,
+} from './types/index.ts';
+
+type FeedSort = 'latest' | 'trending' | 'most_liked';
+
+export default function App() {
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('ee_theme') === 'dark';
+  });
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      localStorage.getItem('ee_reduced_motion') === 'true' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  });
+
+  // Auth & Identity State
+  const [authReady, setAuthReady] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<PublicProfile | null>(null);
+  const [profileChecked, setProfileChecked] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
+  const [isModerator, setIsModerator] = useState(false);
+
+  // App Data State
+  const [route, setRoute] = useState<AppRoute>('feed');
+  const [feedSort, setFeedSort] = useState<FeedSort>('latest');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
+  const [loadingFeed, setLoadingFeed] = useState(false);
+
+  // Selected Target State
+  const [activePost, setActivePost] = useState<Post | null>(null);
+  const [viewingUserId, setViewingUserId] = useState<string>('');
+  const [reportTarget, setReportTarget] = useState<{
+    type: 'post' | 'comment';
+    id: string;
+    postId: string;
+    reportedUserId: string;
+    reportedUsername: string;
+  } | null>(null);
+  const [toastMsg, setToastMsg] = useState('');
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(''), 3200);
+  };
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    localStorage.setItem('ee_theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
+
+  useEffect(() => {
+    localStorage.setItem('ee_reduced_motion', reducedMotion ? 'true' : 'false');
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    testConnection();
+  }, []);
+
+  const loadWorkspaceData = useCallback(async (uid: string) => {
+    setLoadingFeed(true);
+    try {
+      const [fetchedPosts, fetchedCats, fetchedAnns, fetchedNotifs, fetchedSettings] =
+        await Promise.all([
+          fetchApprovedPosts(60),
+          loadCategories(),
+          fetchAnnouncements(),
+          fetchMyNotifications(uid),
+          loadSystemSettings(),
+        ]);
+      setPosts(fetchedPosts);
+      setCategories(fetchedCats);
+      setAnnouncements(fetchedAnns);
+      setNotifications(fetchedNotifs);
+      setSettings(fetchedSettings);
+    } finally {
+      setLoadingFeed(false);
+    }
+  }, []);
+
+  const syncUserSession = useCallback(
+    async (user: User | null) => {
+      setFirebaseUser(user);
+      if (!user || !user.emailVerified) {
+        setProfile(null);
+        setIsAdmin(false);
+        setIsOwner(false);
+        setIsModerator(false);
+        setProfileChecked(true);
+        setAuthReady(true);
+        return;
+      }
+
+      setProfileChecked(false);
+      try {
+        await ensureOwnerBootstrap(user.uid, user.email);
+        const [prof, roleFlags] = await Promise.all([
+          getPublicProfile(user.uid),
+          getUserRoleFlags(user.uid, user.email),
+        ]);
+        setProfile(prof);
+        setIsAdmin(roleFlags.isAdmin);
+        setIsOwner(roleFlags.isOwner);
+        setIsModerator(roleFlags.isModerator);
+        if (roleFlags.isAdmin) {
+          seedDefaultCategoriesIfAdmin();
+        }
+        if (prof) {
+          await loadWorkspaceData(user.uid);
+        }
+      } finally {
+        setProfileChecked(true);
+        setAuthReady(true);
+      }
+    },
+    [loadWorkspaceData],
+  );
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      syncUserSession(user);
+    });
+    return unsub;
+  }, [syncUserSession]);
+
+  const handleRefreshVerification = async () => {
+    if (!auth.currentUser) return;
+    await auth.currentUser.reload();
+    await syncUserSession(auth.currentUser);
+  };
+
+  // Filtered & Sorted Feed
+  const visiblePosts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    let list = posts.filter((p) => {
+      const matchesCat =
+        selectedCategoryId === 'all' || p.categoryId === selectedCategoryId;
+      const matchesSearch =
+        !q ||
+        p.content.toLowerCase().includes(q) ||
+        p.categoryName.toLowerCase().includes(q) ||
+        p.authorUsername.toLowerCase().includes(q);
+      return matchesCat && matchesSearch;
+    });
+
+    const effectiveSort: FeedSort =
+      route === 'trending' ? 'trending' : feedSort;
+
+    list = [...list].sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      if (effectiveSort === 'most_liked') {
+        return (b.reactionCounts?.total || 0) - (a.reactionCounts?.total || 0);
+      }
+      if (effectiveSort === 'trending') {
+        const scoreA = (a.reactionCounts?.total || 0) + (a.commentCount || 0) * 2;
+        const scoreB = (b.reactionCounts?.total || 0) + (b.commentCount || 0) * 2;
+        return scoreB - scoreA;
+      }
+      const secA = (a.createdAt as { seconds?: number })?.seconds || 0;
+      const secB = (b.createdAt as { seconds?: number })?.seconds || 0;
+      return secB - secA;
+    });
+
+    return list;
+  }, [posts, selectedCategoryId, searchQuery, feedSort, route]);
+
+  const unreadNotifCount = useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications],
+  );
+
+  const openPublicUser = (uid: string) => {
+    setViewingUserId(uid);
+    setRoute('profile');
+  };
+
+  const openPostDetail = (post: Post) => {
+    setActivePost(post);
+    setRoute('post-detail');
+  };
+
+  const handleDeletePost = async (post: Post) => {
+    if (!profile) return;
+    await adminDeletePost(
+      post.id,
+      profile,
+      isAdmin ? 'EE Admin' : isModerator ? 'EE Moderator' : 'Author',
+    );
+    setPosts((prev) => prev.filter((p) => p.id !== post.id));
+    if (route === 'post-detail') setRoute('feed');
+    showToast('Post deleted.');
+  };
+
+  // Loading Boot Gate
+  if (!authReady || (firebaseUser && firebaseUser.emailVerified && !profileChecked)) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-[#071122] p-6">
+        <img src="/icon.svg" alt="EE Freedom Wall" className="w-12 h-12 rounded-2xl animate-pulse" />
+        <p className="mt-4 text-sm font-semibold text-slate-600 dark:text-slate-300">
+          Loading EE FREEDOM WALL...
+        </p>
+      </div>
+    );
+  }
+
+  // First-Time Opening — Welcome / Login / Sign-Up / Verification Gate
+  if (!firebaseUser || !firebaseUser.emailVerified) {
+    return (
+      <>
+        <AuthScreen
+          unverifiedUser={firebaseUser}
+          darkMode={darkMode}
+          onToggleDarkMode={() => setDarkMode((d) => !d)}
+          onRefreshVerification={handleRefreshVerification}
+        />
+        <OfflineIndicator />
+      </>
+    );
+  }
+
+  // Mandatory 5-Step Profile Setup Wizard for New Users
+  if (!profile) {
+    return (
+      <>
+        <ProfileSetupWizard
+          firebaseUser={firebaseUser}
+          onCompleted={async (newProfile) => {
+            setProfile(newProfile);
+            await loadWorkspaceData(firebaseUser.uid);
+          }}
+        />
+        <OfflineIndicator />
+      </>
+    );
+  }
+
+  // Maintenance Mode Gate for non-admins
+  if (settings.maintenanceMode && !isAdmin && route !== 'admin-login' && route !== 'admin-dashboard') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#071122] p-6">
+        <div className="max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center space-y-4">
+          <div className="mx-auto w-12 h-12 rounded-xl bg-amber-400/20 text-amber-500 flex items-center justify-center">
+            <Wrench className="w-6 h-6" />
+          </div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Scheduled Maintenance</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            {settings.maintenanceMessage || 'EE FREEDOM WALL is undergoing maintenance. Please check back soon.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => setRoute('admin-login')}
+            className="text-xs font-semibold text-amber-600 dark:text-amber-400 underline cursor-pointer"
+          >
+            Administrator Portal
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const latestPinnedAnnouncement = announcements[0];
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#071122] pb-20 md:pb-10">
+      {/* Strict 3-Zone Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0A192F]/95 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-6">
+          {/* Zone 1: Single-line Brand Wordmark */}
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCategoryId('all');
+              setRoute('feed');
+            }}
+            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <img src="/icon.svg" alt="EE Freedom Wall" className="w-7 h-7 rounded-lg" />
+            <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-[#0A192F] dark:text-white">
+              EE FREEDOM WALL
+            </span>
+          </button>
+
+          {/* Zone 2: 5 Clean Single-Line Nav Links */}
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
+            {(
+              [
+                ['feed', 'Home'],
+                ['trending', 'Trending'],
+                ['categories', 'Categories'],
+                ['announcements', 'Announcements'],
+                ['about', 'About'],
+              ] as const
+            ).map(([r, label]) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setRoute(r)}
+                className={`whitespace-nowrap shrink-0 py-1 transition cursor-pointer ${
+                  route === r
+                    ? 'text-[#0A192F] dark:text-amber-400 font-semibold border-b-2 border-amber-400'
+                    : 'hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+
+          {/* Zone 3: 1 Primary Action CTA */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setRoute('create-post')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-3.5 py-2 text-xs font-bold text-white dark:text-slate-950 hover:opacity-90 transition whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <PenSquare className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">SHARE YOUR THOUGHTS</span>
+              <span className="sm:hidden">Post</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Workspace Toolbar (Search, Notifications, Theme, PWA Install, Profile, Admin Portal) */}
+      <div className="border-b border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/60">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="relative flex-1 min-w-[200px] max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (route !== 'feed' && route !== 'trending') setRoute('feed');
+              }}
+              placeholder="Search posts, categories, or @usernames..."
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-9 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <PWAInstallButton compact />
+
+            <button
+              type="button"
+              onClick={() => setRoute('notifications')}
+              className="relative min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              aria-label="Notifications"
+            >
+              <Bell className="w-4 h-4" />
+              {unreadNotifCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-amber-400 text-[10px] font-bold text-slate-950 flex items-center justify-center px-1 font-mono">
+                  {unreadNotifCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setDarkMode((d) => !d)}
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              aria-label="Toggle Light or Dark mode"
+            >
+              {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+            </button>
+
+            {(isAdmin || isModerator) && (
+              <button
+                type="button"
+                onClick={() => setRoute('admin-dashboard')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400/15 border border-amber-400/40 px-3 py-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-400/25 transition whitespace-nowrap cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Admin
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => openPublicUser(profile.userId)}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 pl-1.5 pr-3 py-1 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            >
+              <AvatarRenderer
+                avatarType={profile.avatarType}
+                avatarId={profile.avatarId}
+                customAvatarUrl={profile.customAvatarUrl}
+                customAvatarEffect={profile.customAvatarEffect}
+                size="xs"
+                animated={!reducedMotion}
+              />
+              <span className="text-xs font-bold text-slate-800 dark:text-white hidden sm:inline">
+                @{profile.username}
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content Viewport */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+        {(route === 'feed' || route === 'trending') && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Sidebar: Channels & Identity */}
+            <aside className="hidden lg:block lg:col-span-3 space-y-5 sticky top-20">
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+                <div className="flex items-center gap-3">
+                  <AvatarRenderer
+                    avatarType={profile.avatarType}
+                    avatarId={profile.avatarId}
+                    customAvatarUrl={profile.customAvatarUrl}
+                    customAvatarEffect={profile.customAvatarEffect}
+                    size="lg"
+                    animated={!reducedMotion}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                      @{profile.username}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                      {profile.roleBadge}
+                    </div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setRoute('avatar-studio')}
+                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 py-2 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    Avatars
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRoute('edit-profile')}
+                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 py-2 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <UserIcon className="w-3.5 h-3.5" />
+                    Settings
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">
+                <div className="px-2 pb-1 text-xs font-bold text-slate-500 dark:text-slate-400">
+                  Freedom Wall Categories
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategoryId('all')}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                    selectedCategoryId === 'all'
+                      ? 'bg-[#0A192F] dark:bg-amber-400 text-white dark:text-slate-950'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  All Wall Posts
+                </button>
+                {categories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedCategoryId(cat.id)}
+                    className={`w-full text-left px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer truncate ${
+                      selectedCategoryId === cat.id
+                        ? 'bg-[#0A192F] dark:bg-amber-400 text-white dark:text-slate-950 font-semibold'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {cat.name}
+                  </button>
+                ))}
+              </div>
+            </aside>
+
+            {/* Center Post Feed */}
+            <section className="lg:col-span-6 space-y-4">
+              {profile.accountStatus === 'suspended' && (
+                <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-4 text-xs text-red-700 dark:text-red-300">
+                  Your account is currently suspended from posting or commenting. Contact an administrator if you believe this is an error.
+                </div>
+              )}
+
+              {/* Quick Composer Bar */}
+              <button
+                type="button"
+                onClick={() => setRoute('create-post')}
+                className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex items-center gap-3.5 text-left hover:border-amber-400/60 transition cursor-pointer"
+              >
+                <AvatarRenderer
+                  avatarType={profile.avatarType}
+                  avatarId={profile.avatarId}
+                  customAvatarUrl={profile.customAvatarUrl}
+                  customAvatarEffect={profile.customAvatarEffect}
+                  size="md"
+                  animated={!reducedMotion}
+                />
+                <div className="flex-1 rounded-xl bg-slate-100 dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-500 dark:text-slate-400">
+                  Share a thought, confession, or EE question as @{profile.username}...
+                </div>
+              </button>
+
+              {/* Feed Filter Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800">
+                  {(
+                    [
+                      ['latest', 'Latest Posts'],
+                      ['trending', 'Trending'],
+                      ['most_liked', 'Most Liked'],
+                    ] as const
+                  ).map(([s, label]) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => {
+                        setFeedSort(s);
+                        if (route === 'trending' && s !== 'trending') setRoute('feed');
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                        (route === 'trending' ? 'trending' : feedSort) === s
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Mobile Category Selector */}
+                <select
+                  value={selectedCategoryId}
+                  onChange={(e) => setSelectedCategoryId(e.target.value)}
+                  className="lg:hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200"
+                >
+                  <option value="all">All Categories</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {loadingFeed ? (
+                <div className="space-y-4">
+                  {[1, 2, 3].map((n) => (
+                    <div
+                      key={n}
+                      className="h-44 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 animate-pulse"
+                    />
+                  ))}
+                </div>
+              ) : visiblePosts.length === 0 ? (
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center space-y-3">
+                  <Compass className="w-8 h-8 text-amber-500 mx-auto" />
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    No posts match your view yet
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Be the first Electrical Engineering student to spark a conversation in this channel!
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setRoute('create-post')}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-4 py-2 text-xs font-bold text-white dark:text-slate-950 cursor-pointer"
+                  >
+                    <PenSquare className="w-3.5 h-3.5" />
+                    SHARE YOUR THOUGHTS
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {visiblePosts.map((post) => (
+                    <PostCard
+                      key={post.id}
+                      post={post}
+                      currentUserProfile={profile}
+                      isAdminOrMod={isAdmin || isModerator}
+                      reducedMotion={reducedMotion}
+                      onOpenUser={openPublicUser}
+                      onOpenPost={openPostDetail}
+                      onReportPost={(p) =>
+                        setReportTarget({
+                          type: 'post',
+                          id: p.id,
+                          postId: p.id,
+                          reportedUserId: p.authorId,
+                          reportedUsername: p.authorUsername,
+                        })
+                      }
+                      onDeletePost={handleDeletePost}
+                      onPostUpdated={(upd) =>
+                        setPosts((prev) => prev.map((x) => (x.id === upd.id ? upd : x)))
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Right Sidebar: Official Announcements, Trending & Community Links */}
+            <aside className="lg:col-span-3 space-y-5">
+              <div className="rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-white dark:bg-slate-900 p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">
+                    <Megaphone className="w-4 h-4" /> Official Notice
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setRoute('announcements')}
+                    className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline cursor-pointer"
+                  >
+                    View all
+                  </button>
+                </div>
+                {latestPinnedAnnouncement ? (
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {latestPinnedAnnouncement.title}
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 line-clamp-3">
+                      {latestPinnedAnnouncement.content}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    No active department bulletins. Check Announcements for future academic reminders.
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                  <TrendingUp className="w-4 h-4 text-amber-500" />
+                  Trending Discussions
+                </div>
+                {posts.length === 0 ? (
+                  <p className="text-xs text-slate-500">Trending threads appear as students react and comment.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {[...posts]
+                      .sort((a, b) => (b.reactionCounts?.total || 0) + b.commentCount - ((a.reactionCounts?.total || 0) + a.commentCount))
+                      .slice(0, 4)
+                      .map((tp) => (
+                        <button
+                          key={tp.id}
+                          type="button"
+                          onClick={() => openPostDetail(tp)}
+                          className="w-full text-left group cursor-pointer"
+                        >
+                          <div className="text-[11px] font-semibold text-slate-500">
+                            @{tp.authorUsername} · {tp.categoryName}
+                          </div>
+                          <div className="text-xs font-medium text-slate-800 dark:text-slate-200 line-clamp-2 group-hover:text-amber-600 dark:group-hover:text-amber-400">
+                            {tp.content}
+                          </div>
+                        </button>
+                      ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Footer Links */}
+              <div className="px-2 space-y-2 text-xs text-slate-500 dark:text-slate-400">
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  <button type="button" onClick={() => setRoute('privacy-policy')} className="hover:underline cursor-pointer">
+                    Privacy Policy
+                  </button>
+                  <button type="button" onClick={() => setRoute('community-guidelines')} className="hover:underline cursor-pointer">
+                    Guidelines
+                  </button>
+                  <button type="button" onClick={() => setRoute('about')} className="hover:underline cursor-pointer">
+                    About
+                  </button>
+                  <button type="button" onClick={() => setRoute('admin-login')} className="hover:underline cursor-pointer">
+                    Admin Portal
+                  </button>
+                </div>
+                <p className="text-[11px]">EE FREEDOM WALL · Verified Student Voices</p>
+              </div>
+            </aside>
+          </div>
+        )}
+
+        {route === 'categories' && (
+          <div className="max-w-5xl mx-auto space-y-6">
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+                Freedom Wall Categories
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Browse all {categories.length} community channels. Every category enforces verified public identities.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {categories.map((cat) => {
+                const count = posts.filter((p) => p.categoryId === cat.id).length;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategoryId(cat.id);
+                      setRoute('feed');
+                    }}
+                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 text-left hover:border-amber-400 transition space-y-2 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                        {cat.name}
+                      </h2>
+                      <span className="font-mono text-xs font-semibold text-amber-600 dark:text-amber-400">
+                        {count}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                      {cat.description}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {route === 'create-post' && (
+          <CreatePostView
+            profile={profile}
+            categories={categories}
+            settings={settings}
+            recentUserPosts={posts.filter((p) => p.authorId === profile.userId)}
+            initialCategoryId={selectedCategoryId !== 'all' ? selectedCategoryId : undefined}
+            onCreated={(created) => {
+              if (created.status === 'approved') {
+                setPosts((prev) => [created, ...prev]);
+                showToast('Your post is live on EE FREEDOM WALL!');
+              } else {
+                showToast('Post submitted for moderator approval.');
+              }
+              setRoute('feed');
+            }}
+            onCancel={() => setRoute('feed')}
+          />
+        )}
+
+        {route === 'post-detail' && activePost && (
+          <PostDetailView
+            post={activePost}
+            profile={profile}
+            settings={settings}
+            isAdminOrMod={isAdmin || isModerator}
+            reducedMotion={reducedMotion}
+            onBack={() => setRoute('feed')}
+            onOpenUser={openPublicUser}
+            onReportPost={(p) =>
+              setReportTarget({
+                type: 'post',
+                id: p.id,
+                postId: p.id,
+                reportedUserId: p.authorId,
+                reportedUsername: p.authorUsername,
+              })
+            }
+            onReportComment={(c: Comment) =>
+              setReportTarget({
+                type: 'comment',
+                id: c.id,
+                postId: c.postId,
+                reportedUserId: c.authorId,
+                reportedUsername: c.authorUsername,
+              })
+            }
+            onDeletePost={handleDeletePost}
+            onPostUpdated={(upd) => {
+              setActivePost(upd);
+              setPosts((prev) => prev.map((x) => (x.id === upd.id ? upd : x)));
+            }}
+          />
+        )}
+
+        {route === 'profile' && (
+          <PublicProfileView
+            targetUserId={viewingUserId || profile.userId}
+            currentUserProfile={profile}
+            isAdminOrMod={isAdmin || isModerator}
+            reducedMotion={reducedMotion}
+            onBack={() => setRoute('feed')}
+            onEditOwnProfile={() => setRoute('edit-profile')}
+            onOpenAvatarStudio={() => setRoute('avatar-studio')}
+            onOpenUser={openPublicUser}
+            onOpenPost={openPostDetail}
+            onReportPost={(p) =>
+              setReportTarget({
+                type: 'post',
+                id: p.id,
+                postId: p.id,
+                reportedUserId: p.authorId,
+                reportedUsername: p.authorUsername,
+              })
+            }
+            onDeletePost={handleDeletePost}
+          />
+        )}
+
+        {(route === 'edit-profile' || route === 'avatar-studio') && (
+          <EditProfileAndStudio
+            initialTab={route === 'avatar-studio' ? 'studio' : 'profile'}
+            profile={profile}
+            reducedMotion={reducedMotion}
+            onToggleReducedMotion={() => setReducedMotion((v) => !v)}
+            onProfileUpdated={(updated) => {
+              setProfile(updated);
+              loadWorkspaceData(updated.userId);
+            }}
+            onBack={() => openPublicUser(profile.userId)}
+          />
+        )}
+
+        {route === 'notifications' && (
+          <NotificationsView
+            notifications={notifications}
+            onRefresh={async () => {
+              const rows = await fetchMyNotifications(profile.userId);
+              setNotifications(rows);
+            }}
+            onOpenPostById={(pid) => {
+              const found = posts.find((p) => p.id === pid);
+              if (found) {
+                openPostDetail(found);
+              } else {
+                setRoute('feed');
+              }
+            }}
+          />
+        )}
+
+        {route === 'announcements' && (
+          <AnnouncementsView
+            announcements={announcements}
+            isAdmin={isAdmin}
+            profile={profile}
+            onRefresh={async () => {
+              const rows = await fetchAnnouncements();
+              setAnnouncements(rows);
+            }}
+          />
+        )}
+
+        {(route === 'privacy-policy' || route === 'community-guidelines' || route === 'about') && (
+          <LegalPages page={route} onBack={() => setRoute('feed')} />
+        )}
+
+        {(route === 'admin-login' || route === 'admin-dashboard') && (
+          <AdminDashboard
+            profile={profile}
+            isAdmin={isAdmin}
+            isOwner={isOwner}
+            isModerator={isModerator}
+            categories={categories}
+            settings={settings}
+            onRefreshWall={() => loadWorkspaceData(profile.userId)}
+            onBackToWall={() => setRoute('feed')}
+          />
+        )}
+      </main>
+
+      {/* Mobile Floating Action Button: SHARE YOUR THOUGHTS */}
+      {route !== 'create-post' && route !== 'admin-dashboard' && (
+        <button
+          type="button"
+          onClick={() => setRoute('create-post')}
+          className="md:hidden fixed right-4 bottom-20 z-30 inline-flex items-center gap-2 rounded-2xl bg-[#0A192F] dark:bg-amber-400 px-4 py-3 text-xs font-extrabold text-white dark:text-slate-950 shadow-lg cursor-pointer"
+        >
+          <PenSquare className="w-4 h-4" />
+          SHARE YOUR THOUGHTS
+        </button>
+      )}
+
+      {/* Mobile Thumb-Zone Bottom Tab Bar (<= 60px high, keeps sticky mobile chrome <= 15% viewport) */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-white/95 dark:bg-[#0A192F]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-4 items-center">
+        <button
+          type="button"
+          onClick={() => setRoute('feed')}
+          className={`flex flex-col items-center justify-center text-[10px] font-semibold ${
+            route === 'feed' ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'
+          }`}
+        >
+          <Home className="w-5 h-5" />
+          <span className="mt-0.5">Feed</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setRoute('categories')}
+          className={`flex flex-col items-center justify-center text-[10px] font-semibold ${
+            route === 'categories' ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'
+          }`}
+        >
+          <LayoutGrid className="w-5 h-5" />
+          <span className="mt-0.5">Channels</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setRoute('trending')}
+          className={`flex flex-col items-center justify-center text-[10px] font-semibold ${
+            route === 'trending' ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'
+          }`}
+        >
+          <Flame className="w-5 h-5" />
+          <span className="mt-0.5">Trending</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => openPublicUser(profile.userId)}
+          className={`flex flex-col items-center justify-center text-[10px] font-semibold ${
+            route === 'profile' ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'
+          }`}
+        >
+          <UserIcon className="w-5 h-5" />
+          <span className="mt-0.5">Profile</span>
+        </button>
+      </nav>
+
+      {/* Report Modal */}
+      {reportTarget && (
+        <ReportModal
+          target={reportTarget}
+          reporter={profile}
+          onClose={() => setReportTarget(null)}
+          onSubmitted={() => showToast('Report submitted for moderation review.')}
+        />
+      )}
+
+      {/* Toast Feedback */}
+      {toastMsg && (
+        <div className="fixed top-16 right-4 z-50 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-4 py-2.5 text-xs font-bold text-white dark:text-slate-950 shadow-lg">
+          {toastMsg}
+        </div>
+      )}
+
+      <OfflineIndicator />
+    </div>
+  );
+}

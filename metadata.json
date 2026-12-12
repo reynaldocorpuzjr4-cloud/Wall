@@ -1,0 +1,6 @@
+{
+  "name": "EE FREEDOM WALL",
+  "description": "Your voice. Your thoughts. Your freedom. An Electrical Engineering student social community platform with animated public identities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
