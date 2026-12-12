@@ -26,12 +26,14 @@ import announcementHeaderImg from '../assets/images/ee_announcement_header_17970
 
 interface NotificationsViewProps {
   notifications: NotificationItem[];
+  updateSection?: React.ReactNode;
   onRefresh: () => void;
   onOpenPostById: (postId: string) => void;
 }
 
 export const NotificationsView: React.FC<NotificationsViewProps> = ({
   notifications,
+  updateSection,
   onRefresh,
   onOpenPostById,
 }) => {
@@ -43,7 +45,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Notifications</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Comments, replies, reactions, announcements, and moderation alerts
+            Comments, replies, reactions, app updates, announcements, and moderation alerts
           </p>
         </div>
         {unreadCount > 0 && (
@@ -60,6 +62,8 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
           </button>
         )}
       </div>
+
+      {updateSection}
 
       {notifications.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center space-y-2">

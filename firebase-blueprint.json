@@ -237,6 +237,9 @@
         "spamDetectionEnabled": { "type": "boolean" },
         "maxImageSizeKb": { "type": "number" },
         "blockedKeywords": { "type": "array" },
+        "latestAppVersion": { "type": "string", "maxLength": 32 },
+        "releaseNotes": { "type": "string", "maxLength": 500 },
+        "updatePublishedAt": { "type": "string", "maxLength": 40 },
         "updatedBy": { "type": "string", "maxLength": 128 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

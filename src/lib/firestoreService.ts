@@ -6,6 +6,7 @@ import {
   getDocs,
   increment,
   limit,
+  onSnapshot,
   orderBy,
   query,
   runTransaction,
@@ -24,8 +25,10 @@ import {
 } from './firebase.ts';
 import { ADMIN_CROWN_AVATAR_ID } from '../data/avatars.ts';
 import { DEFAULT_CATEGORIES, DEFAULT_SYSTEM_SETTINGS } from './safety.ts';
-import type {
-  AdminRecord,
+import { APP_VERSION, normalizeVersion } from './version.ts';
+import {
+  VALIDATION,
+  type AdminRecord,
   Announcement,
   AuditLog,
   Category,
@@ -464,10 +467,26 @@ export async function loadSystemSettings(): Promise<SystemSettings> {
   try {
     const snap = await getDoc(doc(db, 'systemSettings', 'global'));
     if (!snap.exists()) return DEFAULT_SYSTEM_SETTINGS;
-    return snap.data() as SystemSettings;
+    return { ...DEFAULT_SYSTEM_SETTINGS, ...(snap.data() as SystemSettings) };
   } catch {
     return DEFAULT_SYSTEM_SETTINGS;
   }
+}
+
+export function subscribeSystemSettings(
+  onUpdate: (settings: SystemSettings) => void,
+): () => void {
+  return onSnapshot(
+    doc(db, 'systemSettings', 'global'),
+    (snap) => {
+      if (snap.exists()) {
+        onUpdate({ ...DEFAULT_SYSTEM_SETTINGS, ...(snap.data() as SystemSettings) });
+      }
+    },
+    (error) => {
+      console.warn('System settings live listener warning:', error);
+    },
+  );
 }
 
 export async function createPost(params: {
@@ -1275,18 +1294,35 @@ export async function adminDeleteCategory(categoryId: string, actor: PublicProfi
 export async function adminSaveSystemSettings(settings: SystemSettings, actor: PublicProfile): Promise<void> {
   const path = 'systemSettings/global';
   try {
-    await setDoc(doc(db, 'systemSettings', 'global'), {
-      ...settings,
+    const payload: Record<string, unknown> = {
+      postingEnabled: settings.postingEnabled,
+      requirePostApproval: settings.requirePostApproval,
+      maintenanceMode: settings.maintenanceMode,
+      maintenanceMessage: (settings.maintenanceMessage || '').trim().slice(0, 300),
+      profanityFilterEnabled: settings.profanityFilterEnabled,
+      spamDetectionEnabled: settings.spamDetectionEnabled,
+      maxImageSizeKb: settings.maxImageSizeKb,
+      blockedKeywords: (settings.blockedKeywords || []).slice(0, 50),
+      latestAppVersion: normalizeVersion(settings.latestAppVersion || APP_VERSION).slice(
+        0,
+        VALIDATION.APP_VERSION_MAX,
+      ),
+      releaseNotes: (settings.releaseNotes || '').trim().slice(0, VALIDATION.RELEASE_NOTES_MAX),
       updatedBy: actor.userId,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (settings.updatePublishedAt) {
+      payload.updatePublishedAt = settings.updatePublishedAt.slice(0, 40);
+    }
+
+    await setDoc(doc(db, 'systemSettings', 'global'), payload);
     await writeAuditLog({
       actor,
       actorRole: 'EE Admin',
       action: 'UPDATE_SYSTEM_SETTINGS',
       targetType: 'systemSettings',
       targetId: 'global',
-      details: `Posting=${settings.postingEnabled}, Approval=${settings.requirePostApproval}, Maintenance=${settings.maintenanceMode}`,
+      details: `Posting=${settings.postingEnabled}, Approval=${settings.requirePostApproval}, Maintenance=${settings.maintenanceMode}, Version=v${String(payload.latestAppVersion)}`,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);

@@ -1,4 +1,5 @@
 import type { Category, Post, SystemSettings } from '../types/index.ts';
+import { APP_DEFAULT_RELEASE_NOTES, APP_VERSION } from './version.ts';
 
 export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'confessions', name: 'Confessions', slug: 'confessions', description: 'Honest thoughts and campus confessions shared with your public EE identity.', sortOrder: 1, isActive: true },
@@ -24,6 +25,8 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   spamDetectionEnabled: true,
   maxImageSizeKb: 350,
   blockedKeywords: [],
+  latestAppVersion: APP_VERSION,
+  releaseNotes: APP_DEFAULT_RELEASE_NOTES,
   updatedBy: 'system',
 };
 

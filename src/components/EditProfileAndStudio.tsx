@@ -33,6 +33,7 @@ interface EditProfileAndStudioProps {
   profile: PublicProfile;
   isAdmin?: boolean;
   reducedMotion: boolean;
+  updateSection?: React.ReactNode;
   onToggleReducedMotion: () => void;
   onProfileUpdated: (updated: PublicProfile) => void;
   onBack: () => void;
@@ -43,6 +44,7 @@ export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
   profile,
   isAdmin = false,
   reducedMotion,
+  updateSection,
   onToggleReducedMotion,
   onProfileUpdated,
   onBack,
@@ -418,6 +420,8 @@ export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
 
       {tab === 'security' && (
         <div className="space-y-5">
+          {updateSection}
+
           {/* Notification Preferences */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
             <div className="flex items-center gap-2">

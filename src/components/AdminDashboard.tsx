@@ -19,6 +19,7 @@ import {
   Settings,
   Shield,
   ShieldCheck,
+  Sparkles,
   Trash2,
   UserCheck,
   UserCog,
@@ -44,17 +45,19 @@ import {
 } from '../lib/firestoreService.ts';
 import { auth, signOut } from '../lib/firebase.ts';
 import { formatExactDate } from '../lib/safety.ts';
-import type {
-  AuditLog,
-  Category,
-  ModeratorPermissions,
-  ModeratorRecord,
-  Post,
-  PostStatus,
-  PrivateUserInfo,
-  PublicProfile,
-  Report,
-  SystemSettings,
+import { APP_DEFAULT_RELEASE_NOTES, APP_VERSION, normalizeVersion } from '../lib/version.ts';
+import {
+  VALIDATION,
+  type AuditLog,
+  type Category,
+  type ModeratorPermissions,
+  type ModeratorRecord,
+  type Post,
+  type PostStatus,
+  type PrivateUserInfo,
+  type PublicProfile,
+  type Report,
+  type SystemSettings,
 } from '../types/index.ts';
 import { AvatarRenderer } from './AvatarRenderer.tsx';
 
@@ -1305,6 +1308,89 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white"
               />
             </label>
+          </div>
+
+          <div className="rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/50 dark:bg-amber-400/5 p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-amber-500" />
+                  App Version &amp; Update Notification Broadcast
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Bump the version and publish release notes to notify all users with a New Update Version Available alert.
+                </p>
+              </div>
+              <span className="font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                Client Build: v{APP_VERSION}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <label className="space-y-1.5">
+                <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Latest Published Version
+                </span>
+                <input
+                  type="text"
+                  maxLength={VALIDATION.APP_VERSION_MAX}
+                  value={draftSettings.latestAppVersion ?? APP_VERSION}
+                  onChange={(e) =>
+                    setDraftSettings((s) => ({ ...s, latestAppVersion: e.target.value }))
+                  }
+                  placeholder="2.2.0"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-900 dark:text-white"
+                />
+              </label>
+
+              <label className="sm:col-span-2 space-y-1.5">
+                <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Release Notes (Shown in Update Available Alert)
+                </span>
+                <input
+                  type="text"
+                  maxLength={VALIDATION.RELEASE_NOTES_MAX}
+                  value={draftSettings.releaseNotes ?? APP_DEFAULT_RELEASE_NOTES}
+                  onChange={(e) =>
+                    setDraftSettings((s) => ({ ...s, releaseNotes: e.target.value }))
+                  }
+                  placeholder="What's new in this update..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white"
+                />
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={async () => {
+                  const keywords = keywordInput
+                    .split(',')
+                    .map((k) => k.trim())
+                    .filter(Boolean)
+                    .slice(0, 50);
+                  const nextVersion = normalizeVersion(draftSettings.latestAppVersion || APP_VERSION);
+                  const next: SystemSettings = {
+                    ...draftSettings,
+                    blockedKeywords: keywords,
+                    latestAppVersion: nextVersion,
+                    releaseNotes: (draftSettings.releaseNotes || APP_DEFAULT_RELEASE_NOTES).trim(),
+                    updatePublishedAt: new Date().toISOString(),
+                  };
+                  setDraftSettings(next);
+                  await adminSaveSystemSettings(next, profile);
+                  setSettingsSavedMsg(`Update v${nextVersion} published and pushed to active users.`);
+                  onRefreshWall();
+                }}
+                className="min-h-[40px] inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Publish New Update &amp; Notify Users
+              </button>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                Tip: Change version (e.g. from {APP_VERSION} to 2.2.0) and click Publish to alert users immediately.
+              </span>
+            </div>
           </div>
 
           <button

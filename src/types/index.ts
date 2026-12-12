@@ -12,6 +12,8 @@ export const VALIDATION = {
   REPORT_DETAILS_MAX: 500,
   ANNOUNCEMENT_TITLE_MAX: 140,
   ANNOUNCEMENT_CONTENT_MAX: 3000,
+  APP_VERSION_MAX: 32,
+  RELEASE_NOTES_MAX: 500,
 } as const;
 
 export type AvatarType = 'library' | 'custom';
@@ -203,6 +205,9 @@ export interface SystemSettings {
   spamDetectionEnabled: boolean;
   maxImageSizeKb: number;
   blockedKeywords?: string[];
+  latestAppVersion?: string;
+  releaseNotes?: string;
+  updatePublishedAt?: string;
   updatedBy: string;
   updatedAt?: Timestamp | Date;
 }

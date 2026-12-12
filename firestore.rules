@@ -304,7 +304,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'postingEnabled', 'requirePostApproval', 'maintenanceMode', 'maintenanceMessage',
           'profanityFilterEnabled', 'spamDetectionEnabled', 'maxImageSizeKb',
-          'blockedKeywords', 'updatedBy', 'updatedAt'
+          'blockedKeywords', 'latestAppVersion', 'releaseNotes', 'updatePublishedAt',
+          'updatedBy', 'updatedAt'
         ])
         && data.postingEnabled is bool
         && data.requirePostApproval is bool
@@ -314,6 +315,9 @@ service cloud.firestore {
         && data.spamDetectionEnabled is bool
         && data.maxImageSizeKb is int && data.maxImageSizeKb >= 50 && data.maxImageSizeKb <= 2048
         && (!('blockedKeywords' in data) || (data.blockedKeywords is list && data.blockedKeywords.size() <= 50 && (data.blockedKeywords.size() == 0 || data.blockedKeywords[0] is string)))
+        && (!('latestAppVersion' in data) || (data.latestAppVersion is string && data.latestAppVersion.size() >= 1 && data.latestAppVersion.size() <= 32))
+        && (!('releaseNotes' in data) || (data.releaseNotes is string && data.releaseNotes.size() <= 500))
+        && (!('updatePublishedAt' in data) || (data.updatePublishedAt is string && data.updatePublishedAt.size() <= 40))
         && isValidId(data.updatedBy)
         && data.updatedAt is timestamp;
     }

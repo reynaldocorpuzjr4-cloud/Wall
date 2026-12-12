@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
+import { useRegisterSW } from 'virtual:pwa-register/react';
 import {
   Bell,
   Compass,
@@ -18,6 +19,10 @@ import {
   Wrench,
 } from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard.tsx';
+import {
+  AppUpdateSection,
+  UpdateNotificationBanner,
+} from './components/AppUpdateSection.tsx';
 import { AuthScreen } from './components/AuthScreen.tsx';
 import { AvatarRenderer } from './components/AvatarRenderer.tsx';
 import { CreatePostView } from './components/CreatePostView.tsx';
@@ -46,8 +51,17 @@ import {
   loadCategories,
   loadSystemSettings,
   seedDefaultCategoriesIfAdmin,
+  subscribeSystemSettings,
 } from './lib/firestoreService.ts';
 import { DEFAULT_CATEGORIES, DEFAULT_SYSTEM_SETTINGS } from './lib/safety.ts';
+import {
+  APP_DEFAULT_RELEASE_NOTES,
+  APP_VERSION,
+  acknowledgeAppVersion,
+  compareSemver,
+  getEffectiveCurrentVersion,
+  normalizeVersion,
+} from './lib/version.ts';
 import type {
   Announcement,
   AppRoute,
@@ -108,10 +122,33 @@ export default function App() {
   } | null>(null);
   const [toastMsg, setToastMsg] = useState('');
 
-  const showToast = (msg: string) => {
+  // App Version & PWA Update State
+  const swRegistrationRef = useRef<ServiceWorkerRegistration | undefined>(undefined);
+  const lastAlertedUpdateKeyRef = useRef<string>('');
+  const [effectiveVersion, setEffectiveVersion] = useState<string>(() =>
+    getEffectiveCurrentVersion(),
+  );
+  const [dismissedBannerVersion, setDismissedBannerVersion] = useState<string | null>(null);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [applyingUpdate, setApplyingUpdate] = useState(false);
+  const [lastCheckedLabel, setLastCheckedLabel] = useState('');
+  const [pushPermission, setPushPermission] = useState<NotificationPermission | 'unsupported'>(
+    () => (typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'),
+  );
+
+  const {
+    needRefresh: [needRefresh],
+    updateServiceWorker,
+  } = useRegisterSW({
+    onRegisteredSW(_swUrl, registration) {
+      swRegistrationRef.current = registration;
+    },
+  });
+
+  const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(''), 3200);
-  };
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
@@ -199,6 +236,132 @@ export default function App() {
     return unsub;
   }, [syncUserSession]);
 
+  // Real-time SystemSettings subscription so admin-published app updates notify active users instantly
+  useEffect(() => {
+    if (!firebaseUser) return;
+    const unsub = subscribeSystemSettings((nextSettings) => {
+      setSettings(nextSettings);
+    });
+    return unsub;
+  }, [firebaseUser]);
+
+  // Periodic & foreground Service Worker update checks
+  useEffect(() => {
+    const checkSw = () => {
+      swRegistrationRef.current?.update().catch(() => {
+        // Ignore transient offline errors during background SW update polling
+      });
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkSw();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const interval = window.setInterval(checkSw, 10 * 60 * 1000);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  const latestVersion = useMemo(
+    () => normalizeVersion(settings.latestAppVersion || APP_VERSION),
+    [settings.latestAppVersion],
+  );
+  const hasRemoteUpdate = useMemo(
+    () => compareSemver(latestVersion, effectiveVersion) > 0,
+    [latestVersion, effectiveVersion],
+  );
+  const hasUpdateAvailable = needRefresh || hasRemoteUpdate;
+  const releaseNotesText = settings.releaseNotes || APP_DEFAULT_RELEASE_NOTES;
+
+  // Automatically notify user once per detected update version/build
+  useEffect(() => {
+    if (!firebaseUser || !profile || !hasUpdateAvailable) return;
+    const alertKey = `${latestVersion}:${needRefresh ? 'sw' : 'remote'}`;
+    if (lastAlertedUpdateKeyRef.current === alertKey) return;
+
+    const storageKey = 'ee_last_alerted_update_key';
+    const previouslyAlerted =
+      typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(storageKey) : null;
+    lastAlertedUpdateKeyRef.current = alertKey;
+
+    if (previouslyAlerted === alertKey) return;
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(storageKey, alertKey);
+    }
+
+    showToast(`New update available: v${latestVersion}`);
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification('EE FREEDOM WALL · New Update Available', {
+          body: `Version v${latestVersion}: ${releaseNotesText}`,
+          icon: `${import.meta.env.BASE_URL}pwa-192x192.png`,
+        });
+      } catch {
+        // Ignore browsers that restrict direct Notification construction outside SW
+      }
+    }
+  }, [firebaseUser, profile, hasUpdateAvailable, latestVersion, needRefresh, releaseNotesText, showToast]);
+
+  const handleCheckForUpdates = useCallback(async () => {
+    setCheckingUpdates(true);
+    try {
+      const [freshSettings] = await Promise.all([
+        loadSystemSettings(),
+        swRegistrationRef.current?.update().catch(() => undefined),
+      ]);
+      setSettings(freshSettings);
+      const freshLatest = normalizeVersion(freshSettings.latestAppVersion || APP_VERSION);
+      const remoteNewer = compareSemver(freshLatest, effectiveVersion) > 0;
+      const nowLabel = new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      setLastCheckedLabel(`Last checked at ${nowLabel}`);
+      if (needRefresh || remoteNewer) {
+        setDismissedBannerVersion(null);
+        showToast(`New update available: v${freshLatest}`);
+      } else {
+        showToast(`You are on the latest version (v${effectiveVersion}).`);
+      }
+    } finally {
+      setCheckingUpdates(false);
+    }
+  }, [effectiveVersion, needRefresh, showToast]);
+
+  const handleApplyUpdate = useCallback(async () => {
+    setApplyingUpdate(true);
+    try {
+      acknowledgeAppVersion(latestVersion);
+      setEffectiveVersion(latestVersion);
+      setDismissedBannerVersion(latestVersion);
+      if (needRefresh) {
+        await updateServiceWorker(true);
+      } else {
+        await swRegistrationRef.current?.update().catch(() => undefined);
+        window.location.reload();
+      }
+    } finally {
+      setApplyingUpdate(false);
+    }
+  }, [latestVersion, needRefresh, updateServiceWorker]);
+
+  const handleEnablePushAlerts = useCallback(async () => {
+    if (typeof Notification === 'undefined') {
+      setPushPermission('unsupported');
+      return;
+    }
+    const result = await Notification.requestPermission();
+    setPushPermission(result);
+    if (result === 'granted') {
+      showToast('Update alerts enabled on this device.');
+    } else if (result === 'denied') {
+      showToast('Browser notifications blocked. In-app update alerts remain active.');
+    }
+  }, [showToast]);
+
   // Filtered & Sorted Feed
   const visiblePosts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -235,8 +398,8 @@ export default function App() {
   }, [posts, selectedCategoryId, searchQuery, feedSort, route]);
 
   const unreadNotifCount = useMemo(
-    () => notifications.filter((n) => !n.read).length,
-    [notifications],
+    () => notifications.filter((n) => !n.read).length + (hasUpdateAvailable ? 1 : 0),
+    [notifications, hasUpdateAvailable],
   );
 
   const openPublicUser = (uid: string) => {
@@ -494,6 +657,17 @@ export default function App() {
           </div>
         </div>
       </div>
+
+      {/* New Update Version Available Banner */}
+      <UpdateNotificationBanner
+        visible={hasUpdateAvailable && dismissedBannerVersion !== latestVersion}
+        latestVersion={latestVersion}
+        releaseNotes={releaseNotesText}
+        isSwUpdateReady={needRefresh}
+        updating={applyingUpdate}
+        onApplyUpdate={handleApplyUpdate}
+        onDismiss={() => setDismissedBannerVersion(latestVersion)}
+      />
 
       {/* Main Content Viewport */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
@@ -776,6 +950,24 @@ export default function App() {
                 )}
               </div>
 
+              {/* App Version & New Update Available Section */}
+              <AppUpdateSection
+                compact
+                currentVersion={effectiveVersion}
+                latestVersion={latestVersion}
+                releaseNotes={releaseNotesText}
+                updatePublishedAt={settings.updatePublishedAt}
+                hasUpdate={hasUpdateAvailable}
+                isSwUpdateReady={needRefresh}
+                checking={checkingUpdates}
+                updating={applyingUpdate}
+                lastCheckedLabel={lastCheckedLabel}
+                pushPermission={pushPermission}
+                onCheckUpdates={handleCheckForUpdates}
+                onApplyUpdate={handleApplyUpdate}
+                onEnablePushAlerts={handleEnablePushAlerts}
+              />
+
               {/* Footer Links */}
               <div className="px-2 space-y-2 text-xs text-slate-500 dark:text-slate-400">
                 <div className="flex flex-wrap gap-x-3 gap-y-1">
@@ -924,6 +1116,23 @@ export default function App() {
             profile={profile}
             isAdmin={isAdmin}
             reducedMotion={reducedMotion}
+            updateSection={
+              <AppUpdateSection
+                currentVersion={effectiveVersion}
+                latestVersion={latestVersion}
+                releaseNotes={releaseNotesText}
+                updatePublishedAt={settings.updatePublishedAt}
+                hasUpdate={hasUpdateAvailable}
+                isSwUpdateReady={needRefresh}
+                checking={checkingUpdates}
+                updating={applyingUpdate}
+                lastCheckedLabel={lastCheckedLabel}
+                pushPermission={pushPermission}
+                onCheckUpdates={handleCheckForUpdates}
+                onApplyUpdate={handleApplyUpdate}
+                onEnablePushAlerts={handleEnablePushAlerts}
+              />
+            }
             onToggleReducedMotion={() => setReducedMotion((v) => !v)}
             onProfileUpdated={(updated) => {
               setProfile(updated);
@@ -936,6 +1145,23 @@ export default function App() {
         {route === 'notifications' && (
           <NotificationsView
             notifications={notifications}
+            updateSection={
+              <AppUpdateSection
+                currentVersion={effectiveVersion}
+                latestVersion={latestVersion}
+                releaseNotes={releaseNotesText}
+                updatePublishedAt={settings.updatePublishedAt}
+                hasUpdate={hasUpdateAvailable}
+                isSwUpdateReady={needRefresh}
+                checking={checkingUpdates}
+                updating={applyingUpdate}
+                lastCheckedLabel={lastCheckedLabel}
+                pushPermission={pushPermission}
+                onCheckUpdates={handleCheckForUpdates}
+                onApplyUpdate={handleApplyUpdate}
+                onEnablePushAlerts={handleEnablePushAlerts}
+              />
+            }
             onRefresh={async () => {
               const rows = await fetchMyNotifications(profile.userId);
               setNotifications(rows);
