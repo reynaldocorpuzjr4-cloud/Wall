@@ -95,7 +95,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({ page, onBack }) => {
         <article className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-6">
           <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
             <img
-              src="/src/assets/images/ee_community_wall_1797082168251.jpg"
+              src="/Wall/src/assets/images/ee_community_wall_1797082168251.jpg"
               alt="Electrical Engineering students collaborating in studio"
               referrerPolicy="no-referrer"
               className="w-full h-56 object-cover"
