@@ -78,7 +78,7 @@ export const PublicProfileView: React.FC<PublicProfileViewProps> = ({
         >
           <ArrowLeft className="w-4 h-4" /> Back
         </button>
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500">
+        <div className="rounded-2xl ee-glass-card p-8 text-center text-sm text-slate-600 dark:text-slate-300">
           Student profile not found.
         </div>
       </div>
@@ -90,14 +90,14 @@ export const PublicProfileView: React.FC<PublicProfileViewProps> = ({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+        className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
         Back
       </button>
 
       {/* Public Profile Card (No private real name or email ever displayed) */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-8 space-y-5 sm:space-y-6">
+      <section className="rounded-2xl sm:rounded-3xl ee-glass-card p-4 sm:p-8 space-y-5 sm:space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-5">
           <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
             <AvatarRenderer
@@ -154,26 +154,26 @@ export const PublicProfileView: React.FC<PublicProfileViewProps> = ({
         </div>
 
         {/* Public Activity Metrics */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-5 border-t border-slate-100 dark:border-slate-800">
+        <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-5 border-t border-slate-200/60 dark:border-white/10">
           <div>
             <div className="font-mono text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
               {profile.totalPosts}
             </div>
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Posts Published</div>
+            <div className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300">Posts Published</div>
           </div>
           <div>
             <div className="font-mono text-lg sm:text-xl font-bold text-slate-900 dark:text-white inline-flex items-center gap-1 sm:gap-1.5">
               <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400" />
               {profile.totalComments}
             </div>
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Comments</div>
+            <div className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300">Comments</div>
           </div>
           <div>
             <div className="font-mono text-lg sm:text-xl font-bold text-slate-900 dark:text-white inline-flex items-center gap-1 sm:gap-1.5">
               <Heart className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-500" />
               {profile.totalReactions}
             </div>
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Reactions</div>
+            <div className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300">Reactions</div>
           </div>
         </div>
       </section>
@@ -184,7 +184,7 @@ export const PublicProfileView: React.FC<PublicProfileViewProps> = ({
           Public Activity ({posts.length})
         </h2>
         {posts.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500">
+          <div className="rounded-2xl ee-glass-card p-8 text-center text-sm text-slate-600 dark:text-slate-300">
             No public posts yet.
           </div>
         ) : (

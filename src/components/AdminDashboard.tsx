@@ -246,7 +246,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   if (!isAdmin && !isModerator) {
     return (
       <div className="max-w-lg mx-auto py-12 px-4">
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center space-y-5">
+        <div className="rounded-2xl ee-glass-card p-8 text-center space-y-5">
           <div className="mx-auto w-14 h-14 rounded-2xl bg-[#0A192F] text-amber-400 flex items-center justify-center">
             <Lock className="w-7 h-7" />
           </div>
@@ -333,7 +333,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       {/* Admin Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#0A192F] text-white p-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-white/20 bg-[#0A192F]/85 backdrop-blur-xl text-white p-5 shadow-xl">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
             <ShieldCheck className="w-6 h-6" />
@@ -378,8 +378,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               onClick={() => setTab(item.id)}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
                 tab === item.id
-                  ? 'bg-[#0A192F] dark:bg-amber-400 text-white dark:text-slate-950'
-                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  ? 'bg-[#0A192F]/90 dark:bg-amber-400 text-white dark:text-slate-950 shadow-sm'
+                  : 'ee-glass-inset text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-slate-800/70'
               }`}
             >
               {item.icon}
@@ -402,7 +402,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             ].map(([label, val]) => (
               <div
                 key={String(label)}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4"
+                className="rounded-2xl ee-glass-card p-4"
               >
                 <div className="font-mono text-2xl font-bold text-slate-900 dark:text-white">
                   {val}
@@ -414,7 +414,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Interactive Activity Bar Chart */}
-            <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-5">
+            <div className="lg:col-span-7 rounded-2xl ee-glass-card p-4 sm:p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -466,7 +466,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* Popular Categories & Trending */}
-            <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
+            <div className="lg:col-span-5 rounded-2xl ee-glass-card p-6 space-y-5">
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
                 Popular Categories
               </h2>
@@ -580,7 +580,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {filteredPosts.map((post) => (
                 <div
                   key={post.id}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3"
+                  className="rounded-2xl ee-glass-card p-4 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5">
@@ -706,7 +706,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           {/* Categories Manager */}
           <div className="lg:col-span-4 space-y-4">
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <div className="rounded-2xl ee-glass-card p-5 space-y-4">
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
                 Manage Categories ({categories.length})
               </h2>
@@ -809,7 +809,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 return (
                   <div
                     key={u.userId}
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3"
+                    className="rounded-2xl ee-glass-card p-4 space-y-3"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <button
@@ -886,7 +886,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* Tablet & Desktop User Table */}
-            <div className="hidden md:block rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
+            <div className="hidden md:block rounded-2xl ee-glass-card overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
@@ -981,7 +981,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           {/* Restricted Account Inspector */}
           <div className="lg:col-span-4">
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <div className="rounded-2xl ee-glass-card p-5 space-y-4">
               <div className="flex items-center gap-2">
                 <Shield className="w-4 h-4 text-amber-500" />
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -1037,14 +1037,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {tab === 'reports' && (
         <div className="space-y-3">
           {reports.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500">
+            <div className="rounded-2xl ee-glass-card p-8 text-center text-sm text-slate-500">
               No community reports filed.
             </div>
           ) : (
             reports.map((rep) => (
               <div
                 key={rep.id}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                className="rounded-2xl ee-glass-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div className="space-y-1">
                   <div className="text-xs font-bold text-slate-900 dark:text-white">
@@ -1101,7 +1101,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* 5. MODERATOR MANAGEMENT */}
       {tab === 'moderators' && isAdmin && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+          <div className="lg:col-span-5 rounded-2xl ee-glass-card p-5 space-y-4">
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
               Assign Moderator Role
             </h2>
@@ -1161,7 +1161,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
           </div>
 
-          <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+          <div className="lg:col-span-7 rounded-2xl ee-glass-card p-5 space-y-3">
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
               Active Moderators ({moderators.length})
             </h2>
@@ -1209,7 +1209,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* 6. SYSTEM SETTINGS */}
       {tab === 'settings' && isAdmin && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6">
+        <div className="rounded-2xl ee-glass-card p-6 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
@@ -1338,7 +1338,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onChange={(e) =>
                     setDraftSettings((s) => ({ ...s, latestAppVersion: e.target.value }))
                   }
-                  placeholder="2.2.0"
+                  placeholder="2.3.0"
                   className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-slate-900 dark:text-white"
                 />
               </label>
@@ -1388,7 +1388,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 Publish New Update &amp; Notify Users
               </button>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                Tip: Change version (e.g. from {APP_VERSION} to 2.2.0) and click Publish to alert users immediately.
+                Tip: Change version (e.g. from {APP_VERSION} to 2.3.0) and click Publish to alert users immediately.
               </span>
             </div>
           </div>
@@ -1422,14 +1422,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <>
           <div className="md:hidden space-y-2.5">
             {auditLogs.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-xs text-slate-500">
+              <div className="rounded-2xl ee-glass-card p-8 text-center text-xs text-slate-500">
                 No audit log entries recorded yet.
               </div>
             ) : (
               auditLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-1.5 text-xs"
+                  className="rounded-2xl ee-glass-card p-4 space-y-1.5 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono font-bold text-amber-600 dark:text-amber-400">{log.action}</span>
@@ -1447,7 +1447,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             )}
           </div>
 
-          <div className="hidden md:block rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
+          <div className="hidden md:block rounded-2xl ee-glass-card overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">

@@ -310,6 +310,7 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
         currentUserProfile={profile}
         isAdminOrMod={isAdminOrMod}
         reducedMotion={reducedMotion}
+        isDetailView
         onOpenUser={onOpenUser}
         onOpenPost={() => {}}
         onReportPost={onReportPost}
@@ -318,25 +319,25 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
       />
 
       {/* Comments Section */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">
+      <section className="rounded-2xl ee-glass-card p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-slate-900 dark:text-white">
             Public Comments ({comments.length})
           </h2>
-          <span className="text-xs text-slate-500 dark:text-slate-400">
+          <span className="text-xs text-slate-600 dark:text-slate-300">
             All replies display your public username & avatar
           </span>
         </div>
 
         {post.commentsDisabled ? (
-          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-4 flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300">
+          <div className="rounded-xl ee-glass-inset p-4 flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300">
             <Lock className="w-4 h-4 text-slate-400" />
             Comments have been disabled on this post by an administrator or moderator.
           </div>
         ) : (
           <form onSubmit={handleSubmitComment} className="space-y-2.5">
             {replyTo && (
-              <div className="flex items-center justify-between rounded-lg bg-amber-50 dark:bg-amber-400/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300">
+              <div className="flex items-center justify-between rounded-lg bg-amber-400/15 border border-amber-400/30 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300">
                 <span>Replying to @{replyTo.authorUsername}</span>
                 <button
                   type="button"
@@ -348,7 +349,7 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
               </div>
             )}
             {error && (
-              <div className="rounded-xl bg-red-50 dark:bg-red-950/40 px-3 py-2 text-xs text-red-600 dark:text-red-300">
+              <div className="rounded-xl bg-red-500/15 border border-red-400/30 px-3 py-2 text-xs text-red-700 dark:text-red-300">
                 {error}
               </div>
             )}
@@ -367,7 +368,7 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
                 placeholder={replyTo ? `Reply to @${replyTo.authorUsername}...` : 'Write a respectful public comment...'}
-                className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+                className="flex-1 rounded-xl ee-glass-inset px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
               />
               <button
                 type="submit"

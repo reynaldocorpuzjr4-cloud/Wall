@@ -34,7 +34,7 @@ export const UpdateNotificationBanner: React.FC<UpdateBannerProps> = ({
     <div
       role="status"
       aria-live="polite"
-      className="border-b border-amber-300/80 dark:border-amber-500/40 bg-gradient-to-r from-[#0A192F] via-[#13294B] to-[#0A192F] text-white"
+      className="border-b border-amber-300/50 dark:border-amber-400/30 bg-[#0A192F]/82 backdrop-blur-xl text-white"
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="flex items-start sm:items-center gap-2.5 min-w-0">
@@ -122,10 +122,8 @@ export const AppUpdateSection: React.FC<AppUpdateSectionProps> = ({
 
   return (
     <section
-      className={`rounded-2xl border transition-colors ${
-        hasUpdate
-          ? 'border-amber-300 dark:border-amber-500/50 bg-amber-50/70 dark:bg-amber-400/10'
-          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+      className={`rounded-2xl transition-colors ${
+        hasUpdate ? 'ee-glass-card-amber' : 'ee-glass-card'
       } ${compact ? 'p-4 space-y-3' : 'p-5 sm:p-6 space-y-4'}`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -134,7 +132,7 @@ export const AppUpdateSection: React.FC<AppUpdateSectionProps> = ({
             className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
               hasUpdate
                 ? 'bg-amber-400 text-slate-950'
-                : 'bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400'
+                : 'ee-glass-inset text-emerald-600 dark:text-emerald-400'
             }`}
           >
             {hasUpdate ? (
@@ -147,7 +145,7 @@ export const AppUpdateSection: React.FC<AppUpdateSectionProps> = ({
             <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
               {hasUpdate ? 'New Update Version Available' : 'App Version & Updates'}
             </h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+            <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono">
               Current v{currentVersion}
               {hasUpdate ? ` → Latest v${latestVersion}` : ' · Up to date'}
             </p>
@@ -158,7 +156,7 @@ export const AppUpdateSection: React.FC<AppUpdateSectionProps> = ({
           className={`rounded-lg px-2 py-0.5 text-[10px] font-bold whitespace-nowrap shrink-0 ${
             hasUpdate
               ? 'bg-amber-400 text-slate-950'
-              : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+              : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-400/30'
           }`}
         >
           {hasUpdate ? (isSwUpdateReady ? 'Ready' : 'New Version') : `v${currentVersion}`}
@@ -166,7 +164,7 @@ export const AppUpdateSection: React.FC<AppUpdateSectionProps> = ({
       </div>
 
       {releaseNotes && (
-        <div className="rounded-xl bg-white/80 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 px-3 py-2.5 text-xs text-slate-700 dark:text-slate-300 space-y-1">
+        <div className="rounded-xl ee-glass-inset px-3 py-2.5 text-xs text-slate-700 dark:text-slate-200 space-y-1">
           <div className="font-semibold text-[11px] text-slate-500 dark:text-slate-400">
             What&apos;s New in v{latestVersion}
             {publishedDate && !Number.isNaN(publishedDate.getTime())
@@ -183,7 +181,7 @@ export const AppUpdateSection: React.FC<AppUpdateSectionProps> = ({
             type="button"
             disabled={updating}
             onClick={onApplyUpdate}
-            className="min-h-[38px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-white dark:text-slate-950 hover:opacity-90 disabled:opacity-60 transition cursor-pointer whitespace-nowrap"
+            className="min-h-[38px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0A192F]/95 dark:bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-white dark:text-slate-950 hover:opacity-90 disabled:opacity-60 transition cursor-pointer whitespace-nowrap"
           >
             <ArrowUpCircle className={`w-3.5 h-3.5 ${updating ? 'animate-spin' : ''}`} />
             {updating ? 'Updating...' : 'Update Now'}
@@ -194,7 +192,7 @@ export const AppUpdateSection: React.FC<AppUpdateSectionProps> = ({
           type="button"
           disabled={checking}
           onClick={onCheckUpdates}
-          className={`min-h-[38px] ${hasUpdate ? '' : 'flex-1'} inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-60 transition cursor-pointer whitespace-nowrap`}
+          className={`min-h-[38px] ${hasUpdate ? '' : 'flex-1'} inline-flex items-center justify-center gap-1.5 rounded-xl ee-glass-inset px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-slate-800/70 disabled:opacity-60 transition cursor-pointer whitespace-nowrap`}
         >
           <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
           {checking ? 'Checking...' : 'Check for Updates'}

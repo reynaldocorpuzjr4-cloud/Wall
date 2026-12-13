@@ -89,7 +89,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
 
   if (legalOverlay) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-[#071122]">
+      <div className="min-h-screen ee-glass-canvas">
         <LegalPages page={legalOverlay} onBack={() => setLegalOverlay(null)} />
       </div>
     );
@@ -166,7 +166,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#071122] py-6 px-4">
+    <div className="min-h-screen ee-glass-canvas py-6 px-4">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -176,7 +176,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
               <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
                 Complete Your EE Identity
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-300">
                 Mandatory onboarding before entering EE FREEDOM WALL
               </p>
             </div>
@@ -184,7 +184,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
           <button
             type="button"
             onClick={() => signOut(auth)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl ee-glass-inset px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-slate-800/70 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             Sign Out
@@ -236,12 +236,12 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
                 onClick={() => {
                   if (done) setStep(stepNum);
                 }}
-                className={`rounded-xl border px-2.5 py-2 text-left transition ${
+                className={`rounded-xl px-2.5 py-2 text-left transition ${
                   active
-                    ? 'border-amber-400 bg-amber-50 dark:bg-amber-400/10'
+                    ? 'ee-glass-card-amber'
                     : done
-                      ? 'border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 cursor-pointer'
-                      : 'border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/50 opacity-70'
+                      ? 'ee-glass-card border-emerald-400/50 cursor-pointer'
+                      : 'ee-glass-inset opacity-70'
                 }`}
               >
                 <div className="font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -256,7 +256,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
         </div>
 
         {/* Main Card */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-8 space-y-6">
+        <div className="rounded-2xl sm:rounded-3xl ee-glass-card p-4 sm:p-8 space-y-6">
           {error && (
             <div className="rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-xs text-red-700 dark:text-red-300">
               {error}

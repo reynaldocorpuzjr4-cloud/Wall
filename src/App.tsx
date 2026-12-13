@@ -51,6 +51,9 @@ import {
   loadCategories,
   loadSystemSettings,
   seedDefaultCategoriesIfAdmin,
+  subscribeAnnouncements,
+  subscribeApprovedPosts,
+  subscribeMyNotifications,
   subscribeSystemSettings,
 } from './lib/firestoreService.ts';
 import { DEFAULT_CATEGORIES, DEFAULT_SYSTEM_SETTINGS } from './lib/safety.ts';
@@ -245,6 +248,47 @@ export default function App() {
     return unsub;
   }, [firebaseUser]);
 
+  // Real-time Feed, Announcements & Notifications sync so other users' posts appear immediately
+  useEffect(() => {
+    if (!firebaseUser || !profile) return;
+
+    let initialPostsLoaded = false;
+    let knownPostIds = new Set<string>();
+
+    const unsubPosts = subscribeApprovedPosts(60, (livePosts) => {
+      setPosts(livePosts);
+      setLoadingFeed(false);
+
+      if (!initialPostsLoaded) {
+        initialPostsLoaded = true;
+        knownPostIds = new Set(livePosts.map((p) => p.id));
+        return;
+      }
+
+      const newlyArrived = livePosts.find(
+        (p) => !knownPostIds.has(p.id) && p.authorId !== profile.userId,
+      );
+      knownPostIds = new Set(livePosts.map((p) => p.id));
+      if (newlyArrived) {
+        showToast(`New post from @${newlyArrived.authorUsername}`);
+      }
+    });
+
+    const unsubAnnouncements = subscribeAnnouncements((liveAnns) => {
+      setAnnouncements(liveAnns);
+    });
+
+    const unsubNotifications = subscribeMyNotifications(firebaseUser.uid, (liveNotifs) => {
+      setNotifications(liveNotifs);
+    });
+
+    return () => {
+      unsubPosts();
+      unsubAnnouncements();
+      unsubNotifications();
+    };
+  }, [firebaseUser, profile, showToast]);
+
   // Periodic & foreground Service Worker update checks
   useEffect(() => {
     const checkSw = () => {
@@ -427,11 +471,13 @@ export default function App() {
   // Loading Boot Gate
   if (!authReady || (firebaseUser && !profileChecked)) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-[#071122] p-6">
-        <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EE Freedom Wall" className="w-12 h-12 rounded-2xl animate-pulse" />
-        <p className="mt-4 text-sm font-semibold text-slate-600 dark:text-slate-300">
-          Loading EE FREEDOM WALL...
-        </p>
+      <div className="min-h-screen ee-glass-canvas flex flex-col items-center justify-center p-6">
+        <div className="ee-glass-card rounded-3xl px-8 py-7 flex flex-col items-center">
+          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EE Freedom Wall" className="w-12 h-12 rounded-2xl animate-pulse" />
+          <p className="mt-4 text-sm font-semibold text-slate-700 dark:text-slate-200">
+            Loading EE FREEDOM WALL...
+          </p>
+        </div>
       </div>
     );
   }
@@ -439,8 +485,8 @@ export default function App() {
   // Session Load Error Recovery Gate
   if (sessionError && firebaseUser) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#071122] p-6">
-        <div className="max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center space-y-4">
+      <div className="min-h-screen ee-glass-canvas flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-3xl ee-glass-card p-8 text-center space-y-4">
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">Could Not Load Your Session</h1>
           <p className="text-xs text-slate-600 dark:text-slate-300 break-words">{sessionError}</p>
           <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
@@ -454,7 +500,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => auth.signOut()}
-              className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              className="flex-1 rounded-xl ee-glass-inset px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
             >
               Sign Out
             </button>
@@ -497,8 +543,8 @@ export default function App() {
   // Maintenance Mode Gate for non-admins
   if (settings.maintenanceMode && !isAdmin && route !== 'admin-login' && route !== 'admin-dashboard') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#071122] p-6">
-        <div className="max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center space-y-4">
+      <div className="min-h-screen ee-glass-canvas flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-3xl ee-glass-card p-8 text-center space-y-4">
           <div className="mx-auto w-12 h-12 rounded-xl bg-amber-400/20 text-amber-500 flex items-center justify-center">
             <Wrench className="w-6 h-6" />
           </div>
@@ -521,9 +567,9 @@ export default function App() {
   const latestPinnedAnnouncement = announcements[0];
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#071122] pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:pb-10">
+    <div className="min-h-screen ee-glass-canvas flex flex-col pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:pb-10">
       {/* Strict 3-Zone Top Bar */}
-      <header className="sticky top-0 z-30 pt-safe border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0A192F]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 pt-safe border-b ee-glass-bar">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-3 sm:gap-6">
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
@@ -534,14 +580,14 @@ export default function App() {
             }}
             className="flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 min-w-0 cursor-pointer"
           >
-            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EE Freedom Wall" className="w-7 h-7 rounded-lg shrink-0" />
+            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EE Freedom Wall" className="w-7 h-7 rounded-lg shrink-0 shadow-xs" />
             <span className="font-display text-sm sm:text-lg font-extrabold tracking-tight text-[#0A192F] dark:text-white truncate">
               EE FREEDOM WALL
             </span>
           </button>
 
           {/* Zone 2: 5 Clean Single-Line Nav Links */}
-          <nav className="hidden md:flex items-center gap-4 lg:gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
+          <nav className="hidden md:flex items-center gap-4 lg:gap-6 text-sm font-medium text-slate-700 dark:text-slate-200">
             {(
               [
                 ['feed', 'Home'],
@@ -558,7 +604,7 @@ export default function App() {
                 className={`whitespace-nowrap shrink-0 py-1 transition cursor-pointer ${
                   route === r
                     ? 'text-[#0A192F] dark:text-amber-400 font-semibold border-b-2 border-amber-400'
-                    : 'hover:text-slate-900 dark:hover:text-white'
+                    : 'hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
                 {label}
@@ -571,7 +617,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setRoute('create-post')}
-              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-3 sm:px-3.5 py-2 text-xs font-bold text-white dark:text-slate-950 hover:opacity-90 transition whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#0A192F]/95 dark:bg-amber-400 px-3 sm:px-3.5 py-2 text-xs font-bold text-white dark:text-slate-950 hover:opacity-90 transition whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
             >
               <PenSquare className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">SHARE YOUR THOUGHTS</span>
@@ -582,7 +628,7 @@ export default function App() {
       </header>
 
       {/* Workspace Toolbar (Search, Notifications, Theme, PWA Install, Profile, Admin Portal) */}
-      <div className="border-b border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/60">
+      <div className="border-b ee-glass-bar">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
           <div className="relative w-full sm:flex-1 sm:max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -594,7 +640,7 @@ export default function App() {
                 if (route !== 'feed' && route !== 'trending') setRoute('feed');
               }}
               placeholder="Search posts, categories, or @usernames..."
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-9 pr-3 py-2 sm:py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
+              className="w-full rounded-xl ee-glass-inset pl-9 pr-3 py-2 sm:py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
             />
           </div>
 
@@ -605,12 +651,12 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setRoute('notifications')}
-                className="relative min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="relative min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl ee-glass-inset text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-slate-800/70 transition cursor-pointer"
                 aria-label="Notifications"
               >
                 <Bell className="w-4 h-4" />
                 {unreadNotifCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-amber-400 text-[10px] font-bold text-slate-950 flex items-center justify-center px-1 font-mono">
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-amber-400 text-[10px] font-bold text-slate-950 flex items-center justify-center px-1 font-mono shadow-xs">
                     {unreadNotifCount}
                   </span>
                 )}
@@ -619,7 +665,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setDarkMode((d) => !d)}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl ee-glass-inset text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-slate-800/70 transition cursor-pointer"
                 aria-label="Toggle Light or Dark mode"
               >
                 {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
@@ -629,7 +675,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setRoute('admin-dashboard')}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-amber-400/15 border border-amber-400/40 px-3 py-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-400/25 transition whitespace-nowrap cursor-pointer"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-amber-400/20 backdrop-blur-md border border-amber-400/45 px-3 py-1.5 text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-400/30 transition whitespace-nowrap cursor-pointer"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
                   Admin
@@ -639,7 +685,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openPublicUser(profile.userId)}
-                className="min-h-[40px] inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 px-2 sm:pl-1.5 sm:pr-3 py-1 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="min-h-[40px] inline-flex items-center gap-2 rounded-xl ee-glass-inset px-2 sm:pl-1.5 sm:pr-3 py-1 hover:bg-white/80 dark:hover:bg-slate-800/70 transition cursor-pointer"
               >
                 <AvatarRenderer
                   avatarType={profile.avatarType}
@@ -675,7 +721,7 @@ export default function App() {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-6 items-start">
             {/* Left Sidebar: Channels & Identity */}
             <aside className="hidden lg:block lg:col-span-3 space-y-5 sticky top-20">
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <div className="rounded-2xl ee-glass-card p-5 space-y-4">
                 <div className="flex items-center gap-3">
                   <AvatarRenderer
                     avatarType={profile.avatarType}
@@ -689,16 +735,16 @@ export default function App() {
                     <div className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
                       @{profile.username}
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                    <div className="text-xs text-slate-600 dark:text-slate-300">
                       {profile.roleBadge}
                     </div>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-200/60 dark:border-white/10 text-xs">
                   <button
                     type="button"
                     onClick={() => setRoute('avatar-studio')}
-                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 py-2 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1 rounded-xl ee-glass-inset py-2 font-semibold text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-slate-800/70 cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                     Avatars
@@ -706,7 +752,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setRoute('edit-profile')}
-                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 py-2 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1 rounded-xl ee-glass-inset py-2 font-semibold text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-slate-800/70 cursor-pointer"
                   >
                     <UserIcon className="w-3.5 h-3.5" />
                     Settings
@@ -714,8 +760,8 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">
-                <div className="px-2 pb-1 text-xs font-bold text-slate-500 dark:text-slate-400">
+              <div className="rounded-2xl ee-glass-card p-4 space-y-2">
+                <div className="px-2 pb-1 text-xs font-bold text-slate-600 dark:text-slate-300">
                   Freedom Wall Categories
                 </div>
                 <button
@@ -723,8 +769,8 @@ export default function App() {
                   onClick={() => setSelectedCategoryId('all')}
                   className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
                     selectedCategoryId === 'all'
-                      ? 'bg-[#0A192F] dark:bg-amber-400 text-white dark:text-slate-950'
-                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      ? 'bg-[#0A192F]/90 dark:bg-amber-400 text-white dark:text-slate-950 shadow-xs'
+                      : 'text-slate-700 dark:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10'
                   }`}
                 >
                   All Wall Posts
@@ -736,8 +782,8 @@ export default function App() {
                     onClick={() => setSelectedCategoryId(cat.id)}
                     className={`w-full text-left px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer truncate ${
                       selectedCategoryId === cat.id
-                        ? 'bg-[#0A192F] dark:bg-amber-400 text-white dark:text-slate-950 font-semibold'
-                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        ? 'bg-[#0A192F]/90 dark:bg-amber-400 text-white dark:text-slate-950 font-semibold shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-white/10'
                     }`}
                   >
                     {cat.name}
@@ -749,7 +795,7 @@ export default function App() {
             {/* Center Post Feed */}
             <section className="md:col-span-8 lg:col-span-6 space-y-4">
               {profile.accountStatus === 'suspended' && (
-                <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-4 text-xs text-red-700 dark:text-red-300">
+                <div className="rounded-2xl border border-red-300/70 dark:border-red-900/60 bg-red-50/75 dark:bg-red-950/45 backdrop-blur-md p-4 text-xs text-red-700 dark:text-red-300">
                   Your account is currently suspended from posting or commenting. Contact an administrator if you believe this is an error.
                 </div>
               )}
@@ -758,7 +804,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setRoute('create-post')}
-                className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-4 flex items-center gap-3 text-left hover:border-amber-400/60 transition cursor-pointer"
+                className="w-full rounded-2xl ee-glass-card p-3.5 sm:p-4 flex items-center gap-3 text-left hover:border-amber-400/70 transition cursor-pointer"
               >
                 <AvatarRenderer
                   avatarType={profile.avatarType}
@@ -768,7 +814,7 @@ export default function App() {
                   size="md"
                   animated={!reducedMotion}
                 />
-                <div className="flex-1 min-w-0 rounded-xl bg-slate-100 dark:bg-slate-800 px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400 truncate">
+                <div className="flex-1 min-w-0 rounded-xl ee-glass-inset px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 truncate">
                   Share a thought, confession, or EE question as @{profile.username}...
                 </div>
               </button>
@@ -780,8 +826,8 @@ export default function App() {
                   onClick={() => setSelectedCategoryId('all')}
                   className={`min-h-[34px] px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
                     selectedCategoryId === 'all'
-                      ? 'bg-[#0A192F] dark:bg-amber-400 text-white dark:text-slate-950'
-                      : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                      ? 'bg-[#0A192F]/90 dark:bg-amber-400 text-white dark:text-slate-950 shadow-xs'
+                      : 'ee-glass-inset text-slate-700 dark:text-slate-200'
                   }`}
                 >
                   All Posts
@@ -793,8 +839,8 @@ export default function App() {
                     onClick={() => setSelectedCategoryId(cat.id)}
                     className={`min-h-[34px] px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
                       selectedCategoryId === cat.id
-                        ? 'bg-[#0A192F] dark:bg-amber-400 text-white dark:text-slate-950 font-semibold'
-                        : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                        ? 'bg-[#0A192F]/90 dark:bg-amber-400 text-white dark:text-slate-950 font-semibold shadow-xs'
+                        : 'ee-glass-inset text-slate-700 dark:text-slate-200'
                     }`}
                   >
                     {cat.name}
@@ -804,7 +850,7 @@ export default function App() {
 
               {/* Feed Filter Controls */}
               <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 max-w-full overflow-x-auto no-scrollbar">
+                <div className="flex items-center gap-1 p-1 rounded-xl ee-glass-inset max-w-full overflow-x-auto no-scrollbar">
                   {(
                     [
                       ['latest', 'Latest Posts'],
@@ -821,7 +867,7 @@ export default function App() {
                       }}
                       className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                         (route === 'trending' ? 'trending' : feedSort) === s
-                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                          ? 'bg-white/90 dark:bg-slate-800/90 text-slate-900 dark:text-white shadow-xs'
                           : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
@@ -836,23 +882,23 @@ export default function App() {
                   {[1, 2, 3].map((n) => (
                     <div
                       key={n}
-                      className="h-44 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 animate-pulse"
+                      className="h-44 rounded-2xl ee-glass-card animate-pulse"
                     />
                   ))}
                 </div>
               ) : visiblePosts.length === 0 ? (
-                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center space-y-3">
+                <div className="rounded-2xl ee-glass-card p-10 text-center space-y-3">
                   <Compass className="w-8 h-8 text-amber-500 mx-auto" />
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
                     No posts match your view yet
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     Be the first Electrical Engineering student to spark a conversation in this channel!
                   </p>
                   <button
                     type="button"
                     onClick={() => setRoute('create-post')}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-4 py-2 text-xs font-bold text-white dark:text-slate-950 cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#0A192F]/95 dark:bg-amber-400 px-4 py-2 text-xs font-bold text-white dark:text-slate-950 cursor-pointer"
                   >
                     <PenSquare className="w-3.5 h-3.5" />
                     SHARE YOUR THOUGHTS
@@ -890,15 +936,15 @@ export default function App() {
 
             {/* Right Sidebar: Official Announcements, Trending & Community Links */}
             <aside className="md:col-span-4 lg:col-span-3 space-y-5 md:sticky md:top-20">
-              <div className="rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-white dark:bg-slate-900 p-5 space-y-3">
+              <div className="rounded-2xl ee-glass-card-amber p-5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-400">
                     <Megaphone className="w-4 h-4" /> Official Notice
                   </span>
                   <button
                     type="button"
                     onClick={() => setRoute('announcements')}
-                    className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-slate-700 dark:text-slate-200 hover:underline cursor-pointer"
                   >
                     View all
                   </button>
@@ -908,24 +954,24 @@ export default function App() {
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                       {latestPinnedAnnouncement.title}
                     </h3>
-                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 line-clamp-3">
+                    <p className="mt-1 text-xs text-slate-700 dark:text-slate-300 line-clamp-3">
                       {latestPinnedAnnouncement.content}
                     </p>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     No active department bulletins. Check Announcements for future academic reminders.
                   </p>
                 )}
               </div>
 
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+              <div className="rounded-2xl ee-glass-card p-5 space-y-3">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
                   <TrendingUp className="w-4 h-4 text-amber-500" />
                   Trending Discussions
                 </div>
                 {posts.length === 0 ? (
-                  <p className="text-xs text-slate-500">Trending threads appear as students react and comment.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Trending threads appear as students react and comment.</p>
                 ) : (
                   <div className="space-y-3">
                     {[...posts]
@@ -938,7 +984,7 @@ export default function App() {
                           onClick={() => openPostDetail(tp)}
                           className="w-full text-left group cursor-pointer"
                         >
-                          <div className="text-[11px] font-semibold text-slate-500">
+                          <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                             @{tp.authorUsername} · {tp.categoryName}
                           </div>
                           <div className="text-xs font-medium text-slate-800 dark:text-slate-200 line-clamp-2 group-hover:text-amber-600 dark:group-hover:text-amber-400">
@@ -969,7 +1015,7 @@ export default function App() {
               />
 
               {/* Footer Links */}
-              <div className="px-2 space-y-2 text-xs text-slate-500 dark:text-slate-400">
+              <div className="px-2 space-y-2 text-xs text-slate-600 dark:text-slate-400">
                 <div className="flex flex-wrap gap-x-3 gap-y-1">
                   <button type="button" onClick={() => setRoute('privacy-policy')} className="hover:underline cursor-pointer">
                     Privacy Policy
@@ -996,7 +1042,7 @@ export default function App() {
               <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
                 Freedom Wall Categories
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-300">
                 Browse all {categories.length} community channels. Every category enforces verified public identities.
               </p>
             </div>
@@ -1011,7 +1057,7 @@ export default function App() {
                       setSelectedCategoryId(cat.id);
                       setRoute('feed');
                     }}
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 text-left hover:border-amber-400 transition space-y-2 cursor-pointer"
+                    className="rounded-2xl ee-glass-card p-5 text-left hover:border-amber-400/70 transition space-y-2 cursor-pointer"
                   >
                     <div className="flex items-center justify-between">
                       <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -1021,7 +1067,7 @@ export default function App() {
                         {count}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                       {cat.description}
                     </p>
                   </button>
@@ -1040,7 +1086,7 @@ export default function App() {
             initialCategoryId={selectedCategoryId !== 'all' ? selectedCategoryId : undefined}
             onCreated={(created) => {
               if (created.status === 'approved') {
-                setPosts((prev) => [created, ...prev]);
+                setPosts((prev) => (prev.some((p) => p.id === created.id) ? prev : [created, ...prev]));
                 showToast('Your post is live on EE FREEDOM WALL!');
               } else {
                 showToast('Post submitted for moderator approval.');
@@ -1220,12 +1266,12 @@ export default function App() {
       )}
 
       {/* Mobile Thumb-Zone Bottom Tab Bar (<= 15% viewport cap + safe area) */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe bg-white/95 dark:bg-[#0A192F]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 items-center">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe ee-glass-bar border-t grid grid-cols-5 items-center">
         <button
           type="button"
           onClick={() => setRoute('feed')}
           className={`min-h-[54px] flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${
-            route === 'feed' ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'
+            route === 'feed' ? 'text-amber-500' : 'text-slate-600 dark:text-slate-300'
           }`}
         >
           <Home className="w-5 h-5" />
@@ -1235,7 +1281,7 @@ export default function App() {
           type="button"
           onClick={() => setRoute('categories')}
           className={`min-h-[54px] flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${
-            route === 'categories' ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'
+            route === 'categories' ? 'text-amber-500' : 'text-slate-600 dark:text-slate-300'
           }`}
         >
           <LayoutGrid className="w-5 h-5" />
@@ -1245,7 +1291,7 @@ export default function App() {
           type="button"
           onClick={() => setRoute('announcements')}
           className={`min-h-[54px] flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${
-            route === 'announcements' ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'
+            route === 'announcements' ? 'text-amber-500' : 'text-slate-600 dark:text-slate-300'
           }`}
         >
           <Megaphone className="w-5 h-5" />
@@ -1255,7 +1301,7 @@ export default function App() {
           type="button"
           onClick={() => setRoute('trending')}
           className={`min-h-[54px] flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${
-            route === 'trending' ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'
+            route === 'trending' ? 'text-amber-500' : 'text-slate-600 dark:text-slate-300'
           }`}
         >
           <Flame className="w-5 h-5" />
@@ -1265,7 +1311,7 @@ export default function App() {
           type="button"
           onClick={() => openPublicUser(profile.userId)}
           className={`min-h-[54px] flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${
-            route === 'profile' ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'
+            route === 'profile' ? 'text-amber-500' : 'text-slate-600 dark:text-slate-300'
           }`}
         >
           <UserIcon className="w-5 h-5" />
@@ -1285,7 +1331,7 @@ export default function App() {
 
       {/* Toast Feedback */}
       {toastMsg && (
-        <div className="fixed top-16 right-4 z-50 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-4 py-2.5 text-xs font-bold text-white dark:text-slate-950 shadow-lg">
+        <div className="fixed top-16 right-4 z-50 rounded-xl bg-[#0A192F]/85 dark:bg-amber-400/90 backdrop-blur-xl border border-white/25 dark:border-amber-200/60 px-4 py-2.5 text-xs font-bold text-white dark:text-slate-950 shadow-xl">
           {toastMsg}
         </div>
       )}

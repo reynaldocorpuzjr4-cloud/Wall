@@ -58,10 +58,10 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-sm p-4">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-xl"
+        className="w-full max-w-md rounded-3xl ee-glass-modal p-6 space-y-4"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -84,7 +84,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           <select
             value={reason}
             onChange={(e) => setReason(e.target.value as Report['reason'])}
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-white"
+            className="w-full rounded-xl ee-glass-inset px-3 py-2.5 text-sm text-slate-900 dark:text-white"
           >
             {REASONS.map((r) => (
               <option key={r.value} value={r.value}>
@@ -104,7 +104,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             value={details}
             onChange={(e) => setDetails(e.target.value)}
             placeholder="Describe what happened so moderators can review accurately..."
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 text-sm text-slate-900 dark:text-white"
+            className="w-full rounded-xl ee-glass-inset p-3 text-sm text-slate-900 dark:text-white"
           />
         </label>
 
@@ -112,14 +112,14 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+            className="rounded-xl ee-glass-inset px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-xl bg-[#0A192F] dark:bg-amber-400 px-4 py-2 text-xs font-bold text-white dark:text-slate-950 cursor-pointer"
+            className="rounded-xl bg-[#0A192F]/95 dark:bg-amber-400 px-4 py-2 text-xs font-bold text-white dark:text-slate-950 cursor-pointer"
           >
             {submitting ? 'Submitting...' : 'Submit Report'}
           </button>

@@ -211,13 +211,13 @@ export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
           Back
         </button>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+        <div className="flex items-center gap-1 p-1 rounded-xl ee-glass-inset">
           <button
             type="button"
             onClick={() => setTab('profile')}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
               tab === 'profile'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                ? 'bg-white/90 dark:bg-slate-800/90 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
@@ -228,7 +228,7 @@ export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
             onClick={() => setTab('studio')}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
               tab === 'studio'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                ? 'bg-white/90 dark:bg-slate-800/90 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
@@ -239,7 +239,7 @@ export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
             onClick={() => setTab('security')}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
               tab === 'security'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                ? 'bg-white/90 dark:bg-slate-800/90 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
@@ -249,18 +249,18 @@ export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
       </div>
 
       {statusMsg && (
-        <div className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+        <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 backdrop-blur-md px-4 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-300">
           {statusMsg}
         </div>
       )}
       {errorMsg && (
-        <div className="rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-xs font-medium text-red-700 dark:text-red-300">
+        <div className="rounded-xl border border-red-400/40 bg-red-500/15 backdrop-blur-md px-4 py-3 text-xs font-medium text-red-700 dark:text-red-300">
           {errorMsg}
         </div>
       )}
 
       {tab === 'profile' && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6">
+        <div className="rounded-2xl ee-glass-card p-6 space-y-6">
           {/* Live Identity Preview */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-4">
@@ -375,11 +375,11 @@ export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
 
       {tab === 'studio' && (
         <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
+          <div className="rounded-2xl ee-glass-card p-6">
             <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-1">
               Avatar Studio — 50 Unique Animated Characters
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
+            <p className="text-xs text-slate-600 dark:text-slate-300 mb-5">
               Select any character or upload your own cropped portrait below. Changes automatically update your profile and posts.
             </p>
             <AvatarGallery
@@ -423,7 +423,7 @@ export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
           {updateSection}
 
           {/* Notification Preferences */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+          <div className="rounded-2xl ee-glass-card p-6 space-y-4">
             <div className="flex items-center gap-2">
               <Bell className="w-5 h-5 text-amber-500" />
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -480,7 +480,7 @@ export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
           {/* Account Security */}
           <form
             onSubmit={handlePasswordChange}
-            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4"
+            className="rounded-2xl ee-glass-card p-6 space-y-4"
           >
             <div className="flex items-center gap-2">
               <KeyRound className="w-5 h-5 text-amber-500" />
@@ -495,11 +495,11 @@ export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Enter new password (email accounts)"
-                className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white"
+                className="flex-1 rounded-xl ee-glass-inset px-3.5 py-2.5 text-sm text-slate-900 dark:text-white"
               />
               <button
                 type="submit"
-                className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-xs font-semibold text-slate-800 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="rounded-xl ee-glass-inset px-4 py-2.5 text-xs font-semibold text-slate-800 dark:text-white hover:bg-white/80 dark:hover:bg-slate-800/70 cursor-pointer"
               >
                 Change Password
               </button>
@@ -507,7 +507,7 @@ export const EditProfileAndStudio: React.FC<EditProfileAndStudioProps> = ({
           </form>
 
           {/* Logout & Deletion Request */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="rounded-2xl ee-glass-card p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                 <ShieldAlert className="w-4 h-4 text-rose-500" /> Session & Data Rights

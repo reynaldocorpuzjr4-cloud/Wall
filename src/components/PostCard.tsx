@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  ChevronDown,
+  ChevronUp,
   Crown,
   Flag,
   Heart,
@@ -22,6 +24,7 @@ interface PostCardProps {
   currentUserProfile: PublicProfile;
   isAdminOrMod?: boolean;
   reducedMotion?: boolean;
+  isDetailView?: boolean;
   onOpenUser: (userId: string) => void;
   onOpenPost: (post: Post) => void;
   onReportPost: (post: Post) => void;
@@ -42,6 +45,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   currentUserProfile,
   isAdminOrMod = false,
   reducedMotion = false,
+  isDetailView = false,
   onOpenUser,
   onOpenPost,
   onReportPost,
@@ -53,10 +57,39 @@ export const PostCard: React.FC<PostCardProps> = ({
   const [showPicker, setShowPicker] = useState(false);
   const [reacting, setReacting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [isTruncated, setIsTruncated] = useState(false);
+  const contentRef = useRef<HTMLParagraphElement | null>(null);
 
   useEffect(() => {
     setCounts(post.reactionCounts);
   }, [post.reactionCounts]);
+
+  useEffect(() => {
+    setExpanded(false);
+  }, [post.id]);
+
+  useEffect(() => {
+    if (isDetailView) {
+      setIsTruncated(false);
+      return;
+    }
+
+    const measure = () => {
+      const el = contentRef.current;
+      if (!el || expanded) return;
+      setIsTruncated(el.scrollHeight > el.clientHeight + 2);
+    };
+
+    measure();
+    if (typeof ResizeObserver !== 'undefined' && contentRef.current) {
+      const observer = new ResizeObserver(measure);
+      observer.observe(contentRef.current);
+      return () => observer.disconnect();
+    }
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [post.content, expanded, isDetailView]);
 
   useEffect(() => {
     let active = true;
@@ -108,7 +141,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   const activeReactionMeta = REACTIONS.find((r) => r.type === myReaction);
 
   return (
-    <article className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 transition-colors">
+    <article className="rounded-2xl ee-glass-card p-4 sm:p-5 transition-colors">
       {/* Author Header (Always displays registered public username & animated avatar) */}
       <div className="flex items-start justify-between gap-3">
         <button
@@ -180,12 +213,40 @@ export const PostCard: React.FC<PostCardProps> = ({
 
       {/* Post Body */}
       <div
-        onClick={() => onOpenPost(post)}
-        className="mt-3.5 space-y-3 cursor-pointer"
+        onClick={() => {
+          if (!isDetailView) onOpenPost(post);
+        }}
+        className={`mt-3.5 space-y-2.5 ${isDetailView ? '' : 'cursor-pointer'}`}
       >
-        <p className="text-[15px] leading-relaxed text-slate-800 dark:text-slate-100 whitespace-pre-wrap break-words">
+        <p
+          ref={contentRef}
+          className={`text-[15px] leading-relaxed text-slate-800 dark:text-slate-100 whitespace-pre-wrap break-words ${
+            !isDetailView && !expanded ? 'line-clamp-5' : ''
+          }`}
+        >
           {post.content}
         </p>
+
+        {!isDetailView && (isTruncated || expanded) && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setExpanded((v) => !v);
+            }}
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 -ml-2 text-xs font-bold text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-400/10 transition cursor-pointer"
+          >
+            {expanded ? (
+              <>
+                Show less <ChevronUp className="w-3.5 h-3.5" />
+              </>
+            ) : (
+              <>
+                See more <ChevronDown className="w-3.5 h-3.5" />
+              </>
+            )}
+          </button>
+        )}
 
         {post.imageUrl && (
           <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950">
@@ -193,7 +254,9 @@ export const PostCard: React.FC<PostCardProps> = ({
               src={post.imageUrl}
               alt="Post attachment"
               referrerPolicy="no-referrer"
-              className="w-full max-h-96 object-cover"
+              className={`w-full ${
+                isDetailView ? 'max-h-[34rem] object-contain' : 'max-h-72 sm:max-h-80 object-cover'
+              }`}
             />
           </div>
         )}
@@ -201,7 +264,7 @@ export const PostCard: React.FC<PostCardProps> = ({
 
       {/* Reaction Breakdown Summary */}
       {(counts?.total > 0 || post.commentCount > 0) && (
-        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+        <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
           <div className="flex items-center gap-2 font-mono">
             {REACTIONS.filter((r) => (counts?.[r.type] || 0) > 0).map((r) => (
               <span key={r.type} className="inline-flex items-center gap-1">
@@ -222,15 +285,15 @@ export const PostCard: React.FC<PostCardProps> = ({
       )}
 
       {/* Action Bar */}
-      <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5 sm:gap-2 relative">
+      <div className="mt-3 pt-2.5 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-between gap-1.5 sm:gap-2 relative">
         <div className="relative">
           <button
             type="button"
             onClick={() => setShowPicker((v) => !v)}
             className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
               myReaction
-                ? 'bg-amber-50 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                ? 'bg-amber-400/20 border border-amber-400/40 text-amber-800 dark:text-amber-300'
+                : 'text-slate-700 dark:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10'
             }`}
           >
             {activeReactionMeta ? (
@@ -243,19 +306,19 @@ export const PostCard: React.FC<PostCardProps> = ({
           </button>
 
           {showPicker && (
-            <div className="absolute bottom-full left-0 mb-2 z-20 flex items-center gap-1 max-w-[calc(100vw-3rem)] overflow-x-auto no-scrollbar rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-lg">
+            <div className="absolute bottom-full left-0 mb-2 z-20 flex items-center gap-1 max-w-[calc(100vw-3rem)] overflow-x-auto no-scrollbar rounded-2xl ee-glass-modal p-1.5">
               {REACTIONS.map((r) => (
                 <button
                   key={r.type}
                   type="button"
                   onClick={() => handleReact(r.type)}
-                  className={`min-h-[42px] min-w-[42px] flex flex-col items-center justify-center rounded-xl px-2 py-1 text-base hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0 ${
-                    myReaction === r.type ? 'bg-amber-100 dark:bg-amber-400/20' : ''
+                  className={`min-h-[42px] min-w-[42px] flex flex-col items-center justify-center rounded-xl px-2 py-1 text-base hover:bg-white/70 dark:hover:bg-white/10 transition cursor-pointer shrink-0 ${
+                    myReaction === r.type ? 'bg-amber-400/25' : ''
                   }`}
                   title={r.label}
                 >
                   <span>{r.emoji}</span>
-                  <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                  <span className="text-[10px] font-medium text-slate-700 dark:text-slate-200">
                     {r.label}
                   </span>
                 </button>
@@ -267,7 +330,7 @@ export const PostCard: React.FC<PostCardProps> = ({
         <button
           type="button"
           onClick={() => onOpenPost(post)}
-          className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+          className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
         >
           <MessageSquare className="w-4 h-4" />
           <span>Comment</span>
@@ -276,7 +339,7 @@ export const PostCard: React.FC<PostCardProps> = ({
         <button
           type="button"
           onClick={handleShare}
-          className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+          className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
         >
           <Share2 className="w-4 h-4" />
           <span>{copied ? 'Copied' : 'Share'}</span>

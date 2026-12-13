@@ -1,7 +1,7 @@
-export const APP_VERSION = '2.1.0';
+export const APP_VERSION = '2.2.0';
 
 export const APP_DEFAULT_RELEASE_NOTES =
-  'Includes the exclusive Royal Admin Crown live avatar, responsive layouts across all screen sizes, and live version update notifications.';
+  'Includes real-time instant feed & notification sync, full frosted glassmorphism UI across light & dark modes, and performance improvements.';
 
 export function normalizeVersion(version?: string): string {
   if (!version) return APP_VERSION;

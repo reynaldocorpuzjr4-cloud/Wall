@@ -43,7 +43,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   if (legalView) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-[#071122]">
+      <div className="min-h-screen ee-glass-canvas">
         <LegalPages page={legalView} onBack={() => setLegalView(null)} />
       </div>
     );
@@ -118,23 +118,23 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#071122]">
+    <div className="min-h-screen ee-glass-canvas flex flex-col">
       {/* Clean 3-Zone Top Bar */}
-      <header className="pt-safe flex items-center justify-between gap-3 sm:gap-6 px-3 sm:px-8 py-3 sm:py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0A192F]">
+      <header className="pt-safe flex items-center justify-between gap-3 sm:gap-6 px-3 sm:px-8 py-3 sm:py-4 border-b ee-glass-bar sticky top-0 z-30">
         <div className="flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 min-w-0">
           <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EE Freedom Wall logo" className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg shrink-0" />
           <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-[#0A192F] dark:text-white truncate">
             EE FREEDOM WALL
           </span>
         </div>
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
-          <button type="button" onClick={() => setLegalView('about')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap">
+        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-700 dark:text-slate-200">
+          <button type="button" onClick={() => setLegalView('about')} className="hover:text-slate-950 dark:hover:text-white cursor-pointer whitespace-nowrap">
             About
           </button>
-          <button type="button" onClick={() => setLegalView('community-guidelines')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap">
+          <button type="button" onClick={() => setLegalView('community-guidelines')} className="hover:text-slate-950 dark:hover:text-white cursor-pointer whitespace-nowrap">
             Guidelines
           </button>
-          <button type="button" onClick={() => setLegalView('privacy-policy')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap">
+          <button type="button" onClick={() => setLegalView('privacy-policy')} className="hover:text-slate-950 dark:hover:text-white cursor-pointer whitespace-nowrap">
             Privacy Policy
           </button>
         </nav>
@@ -143,7 +143,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <button
             type="button"
             onClick={onToggleDarkMode}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl ee-glass-inset text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-slate-800/70 transition cursor-pointer"
             aria-label="Toggle theme"
           >
             {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
@@ -154,7 +154,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       {/* Main Split Hero + Auth Panel */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-stretch">
         {/* Left Visual & Community Showcase (Shown below auth form on phones, left on desktop) */}
-        <div className="order-2 lg:order-1 lg:col-span-7 flex flex-col justify-between rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-[#0A192F] text-white">
+        <div className="order-2 lg:order-1 lg:col-span-7 flex flex-col justify-between rounded-2xl sm:rounded-3xl overflow-hidden border border-white/20 bg-[#0A192F]/85 backdrop-blur-xl text-white shadow-2xl">
           <div className="relative h-52 sm:h-72 lg:h-80 overflow-hidden">
             <img
               src={heroCampusImg}
@@ -176,7 +176,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </div>
           </div>
 
-          <div className="p-6 sm:p-8 grid grid-cols-1 sm:grid-cols-3 gap-5 border-t border-white/10">
+          <div className="p-6 sm:p-8 grid grid-cols-1 sm:grid-cols-3 gap-5 border-t border-white/15 bg-white/[0.04]">
             <div>
               <Zap className="w-5 h-5 text-amber-400 mb-2" />
               <h3 className="text-sm font-bold text-white">Animated Identity</h3>
@@ -202,7 +202,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </div>
 
         {/* Right Auth Card (First above the fold on mobile phones) */}
-        <div className="order-1 lg:order-2 lg:col-span-5 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-8 flex flex-col justify-center space-y-5 sm:space-y-6">
+        <div className="order-1 lg:order-2 lg:col-span-5 rounded-2xl sm:rounded-3xl ee-glass-card p-5 sm:p-8 flex flex-col justify-center space-y-5 sm:space-y-6">
           <div>
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
               {mode === 'welcome' && 'Join the EE Wall'}
@@ -252,7 +252,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   setInfoMsg('');
                   setMode('signup');
                 }}
-                className="w-full inline-flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-5 py-3.5 text-sm font-semibold text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+                className="w-full inline-flex items-center justify-between rounded-xl ee-glass-inset px-5 py-3.5 text-sm font-semibold text-slate-900 dark:text-white hover:bg-white/80 dark:hover:bg-slate-800/70 transition cursor-pointer"
               >
                 <span>Create an Account</span>
                 <ArrowRight className="w-4 h-4 text-slate-400" />
@@ -270,7 +270,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="student@example.com"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+                  className="w-full rounded-xl ee-glass-inset px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
                 />
               </div>
 
@@ -301,7 +301,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Minimum 6 characters"
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 pr-10 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+                      className="w-full rounded-xl ee-glass-inset px-3.5 py-2.5 pr-10 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
                     />
                     <button
                       type="button"
@@ -326,7 +326,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter password"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+                    className="w-full rounded-xl ee-glass-inset px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
                   />
                 </div>
               )}

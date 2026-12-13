@@ -22,7 +22,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({ page, onBack }) => {
       )}
 
       {page === 'privacy-policy' && (
-        <article className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-6">
+        <article className="rounded-2xl sm:rounded-3xl ee-glass-card p-6 sm:p-8 space-y-6">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#0A192F] text-amber-400 flex items-center justify-center shrink-0">
               <Lock className="w-5 h-5" />
@@ -69,7 +69,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({ page, onBack }) => {
       )}
 
       {page === 'community-guidelines' && (
-        <article className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-6">
+        <article className="rounded-2xl sm:rounded-3xl ee-glass-card p-6 sm:p-8 space-y-6">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#0A192F] text-amber-400 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
@@ -93,7 +93,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({ page, onBack }) => {
       )}
 
       {page === 'about' && (
-        <article className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-6">
+        <article className="rounded-2xl sm:rounded-3xl ee-glass-card p-6 sm:p-8 space-y-6">
           <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
             <img
               src={communityWallImg}
@@ -119,21 +119,21 @@ export const LegalPages: React.FC<LegalPageProps> = ({ page, onBack }) => {
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4">
+            <div className="rounded-xl ee-glass-inset p-4">
               <BookOpen className="w-5 h-5 text-amber-500 mb-2" />
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">12 EE Categories</h3>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 From Engineering Problems and EE Life to Crush Confessions and Appreciation Wall.
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4">
+            <div className="rounded-xl ee-glass-inset p-4">
               <Zap className="w-5 h-5 text-amber-500 mb-2" />
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">50 Animated Avatars</h3>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Expressive animated character identities plus custom cropped photo uploads.
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4">
+            <div className="rounded-xl ee-glass-inset p-4">
               <ShieldCheck className="w-5 h-5 text-amber-500 mb-2" />
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">Verified & Moderated</h3>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">

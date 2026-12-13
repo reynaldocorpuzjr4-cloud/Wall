@@ -127,7 +127,7 @@ export const CustomAvatarUploader: React.FC<CustomAvatarUploaderProps> = ({
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5">
+    <div className="rounded-2xl ee-glass-card p-5 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-white">

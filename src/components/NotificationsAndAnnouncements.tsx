@@ -66,17 +66,17 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
       {updateSection}
 
       {notifications.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center space-y-2">
-          <Bell className="w-8 h-8 text-slate-300 dark:text-slate-700 mx-auto" />
+        <div className="rounded-2xl ee-glass-card p-10 text-center space-y-2">
+          <Bell className="w-8 h-8 text-slate-400 dark:text-slate-600 mx-auto" />
           <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
             You&apos;re all caught up
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600 dark:text-slate-400">
             Interactions on your EE Freedom Wall posts will appear here.
           </p>
         </div>
       ) : (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+        <div className="rounded-2xl ee-glass-card divide-y divide-slate-200/60 dark:divide-white/10 overflow-hidden">
           {notifications.map((n) => (
             <button
               key={n.id}
@@ -86,8 +86,8 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                 onRefresh();
                 if (n.postId) onOpenPostById(n.postId);
               }}
-              className={`w-full text-left p-4 flex items-start gap-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer ${
-                !n.read ? 'bg-amber-50/40 dark:bg-amber-400/5' : ''
+              className={`w-full text-left p-4 flex items-start gap-3.5 hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer ${
+                !n.read ? 'bg-amber-400/12 dark:bg-amber-400/10' : ''
               }`}
             >
               <AvatarRenderer
@@ -100,11 +100,11 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                   <span className="text-xs font-bold text-slate-900 dark:text-white">
                     {n.title}
                   </span>
-                  <span className="text-[11px] text-slate-400 whitespace-nowrap">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
                     {formatRelativeTime(n.createdAt)}
                   </span>
                 </div>
-                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{n.message}</p>
+                <p className="mt-0.5 text-xs text-slate-700 dark:text-slate-300">{n.message}</p>
               </div>
             </button>
           ))}
@@ -200,7 +200,7 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
       {isAdmin && showForm && (
         <form
           onSubmit={handlePublish}
-          className="rounded-2xl border border-amber-300 dark:border-amber-500/40 bg-white dark:bg-slate-900 p-6 space-y-4"
+          className="rounded-2xl ee-glass-card-amber p-6 space-y-4"
         >
           <h2 className="text-base font-bold text-slate-900 dark:text-white">
             New Official Announcement
@@ -213,12 +213,12 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Announcement title"
-              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white"
+              className="rounded-xl ee-glass-inset px-3.5 py-2.5 text-sm text-slate-900 dark:text-white"
             />
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as AnnouncementCategory)}
-              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white"
+              className="rounded-xl ee-glass-inset px-3.5 py-2.5 text-sm text-slate-900 dark:text-white"
             >
               {Object.entries(CATEGORY_LABELS).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -234,7 +234,7 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder="Write official details, schedule, or urgent advisory..."
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3.5 text-sm text-slate-900 dark:text-white"
+            className="w-full rounded-xl ee-glass-inset p-3.5 text-sm text-slate-900 dark:text-white"
           />
           <div className="flex items-center justify-between">
             <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
@@ -249,7 +249,7 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-[#0A192F] dark:bg-amber-400 px-5 py-2 text-xs font-bold text-white dark:text-slate-950 cursor-pointer"
+              className="rounded-xl bg-[#0A192F]/95 dark:bg-amber-400 px-5 py-2 text-xs font-bold text-white dark:text-slate-950 cursor-pointer"
             >
               {saving ? 'Publishing...' : 'Broadcast Official Notice'}
             </button>
@@ -259,12 +259,12 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
 
       {/* Visually Distinct Official Announcement Cards */}
       {announcements.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center space-y-2">
-          <Megaphone className="w-8 h-8 text-slate-300 dark:text-slate-700 mx-auto" />
+        <div className="rounded-2xl ee-glass-card p-10 text-center space-y-2">
+          <Megaphone className="w-8 h-8 text-slate-400 dark:text-slate-600 mx-auto" />
           <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
             No official announcements posted yet
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600 dark:text-slate-400">
             Department advisories, exam schedules, and org updates from Administrators will appear here.
           </p>
         </div>
@@ -273,10 +273,10 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
           {announcements.map((ann) => (
             <article
               key={ann.id}
-              className={`rounded-2xl border p-6 space-y-3 ${
+              className={`rounded-2xl p-6 space-y-3 ${
                 ann.category === 'emergency'
-                  ? 'border-red-300 dark:border-red-800 bg-red-50/70 dark:bg-red-950/30'
-                  : 'border-amber-200 dark:border-amber-500/30 bg-[#0A192F]/[0.03] dark:bg-[#0A192F]/70'
+                  ? 'border border-red-400/50 bg-red-500/12 backdrop-blur-xl'
+                  : 'ee-glass-card-amber'
               }`}
             >
               <div className="flex items-start justify-between gap-4">

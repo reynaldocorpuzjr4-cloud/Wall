@@ -25,7 +25,7 @@ import {
 } from './firebase.ts';
 import { ADMIN_CROWN_AVATAR_ID } from '../data/avatars.ts';
 import { DEFAULT_CATEGORIES, DEFAULT_SYSTEM_SETTINGS } from './safety.ts';
-import { APP_VERSION, normalizeVersion } from './version.ts';
+import { APP_DEFAULT_RELEASE_NOTES, APP_VERSION, compareSemver, normalizeVersion } from './version.ts';
 import {
   VALIDATION,
   type AdminRecord,
@@ -463,11 +463,27 @@ export async function seedDefaultCategoriesIfAdmin(): Promise<void> {
   }
 }
 
+function mergeSystemSettingsWithBuild(raw?: Partial<SystemSettings>): SystemSettings {
+  const merged: SystemSettings = { ...DEFAULT_SYSTEM_SETTINGS, ...(raw || {}) };
+  const remoteVer = normalizeVersion(merged.latestAppVersion || APP_VERSION);
+  if (compareSemver(remoteVer, APP_VERSION) < 0) {
+    return {
+      ...merged,
+      latestAppVersion: APP_VERSION,
+      releaseNotes: APP_DEFAULT_RELEASE_NOTES,
+    };
+  }
+  return {
+    ...merged,
+    latestAppVersion: remoteVer,
+  };
+}
+
 export async function loadSystemSettings(): Promise<SystemSettings> {
   try {
     const snap = await getDoc(doc(db, 'systemSettings', 'global'));
     if (!snap.exists()) return DEFAULT_SYSTEM_SETTINGS;
-    return { ...DEFAULT_SYSTEM_SETTINGS, ...(snap.data() as SystemSettings) };
+    return mergeSystemSettingsWithBuild(snap.data() as SystemSettings);
   } catch {
     return DEFAULT_SYSTEM_SETTINGS;
   }
@@ -480,7 +496,7 @@ export function subscribeSystemSettings(
     doc(db, 'systemSettings', 'global'),
     (snap) => {
       if (snap.exists()) {
-        onUpdate({ ...DEFAULT_SYSTEM_SETTINGS, ...(snap.data() as SystemSettings) });
+        onUpdate(mergeSystemSettingsWithBuild(snap.data() as SystemSettings));
       }
     },
     (error) => {
@@ -572,6 +588,67 @@ export async function fetchApprovedPosts(maxCount = 50): Promise<Post[]> {
       handleFirestoreError(error, OperationType.LIST, path);
     }
   }
+}
+
+function sortPostsDesc(rows: Post[]): Post[] {
+  const fallbackNow = Date.now() / 1000;
+  return [...rows].sort((a, b) => {
+    const ta = (a.createdAt as { seconds?: number } | null | undefined)?.seconds ?? fallbackNow;
+    const tb = (b.createdAt as { seconds?: number } | null | undefined)?.seconds ?? fallbackNow;
+    return tb - ta;
+  });
+}
+
+export function subscribeApprovedPosts(
+  maxCount: number,
+  onUpdate: (posts: Post[]) => void,
+): () => void {
+  let active = true;
+  let currentUnsub: (() => void) | null = null;
+
+  const subscribeFallback = () => {
+    if (!active) return;
+    const qFallback = query(
+      collection(db, 'posts'),
+      where('status', '==', 'approved'),
+      limit(maxCount),
+    );
+    currentUnsub = onSnapshot(
+      qFallback,
+      (snap) => {
+        if (!active) return;
+        onUpdate(sortPostsDesc(snap.docs.map((d) => d.data() as Post)));
+      },
+      (err) => {
+        console.warn('Approved posts live listener error:', err);
+      },
+    );
+  };
+
+  const primaryQuery = query(
+    collection(db, 'posts'),
+    where('status', '==', 'approved'),
+    orderBy('createdAt', 'desc'),
+    limit(maxCount),
+  );
+
+  currentUnsub = onSnapshot(
+    primaryQuery,
+    (snap) => {
+      if (!active) return;
+      onUpdate(snap.docs.map((d) => d.data() as Post));
+    },
+    (err) => {
+      console.warn('Primary posts listener falling back to unordered snapshot:', err);
+      currentUnsub?.();
+      subscribeFallback();
+    },
+  );
+
+  return () => {
+    active = false;
+    currentUnsub?.();
+  };
 }
 
 export async function fetchUserPosts(userId: string, includePending = false): Promise<Post[]> {
@@ -910,6 +987,30 @@ export async function fetchMyNotifications(uid: string): Promise<NotificationIte
   }
 }
 
+export function subscribeMyNotifications(
+  uid: string,
+  onUpdate: (items: NotificationItem[]) => void,
+): () => void {
+  const q = query(collection(db, 'notifications'), where('recipientId', '==', uid), limit(50));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const fallbackNow = Date.now() / 1000;
+      const rows = snap.docs.map((d) => d.data() as NotificationItem);
+      onUpdate(
+        rows.sort((a, b) => {
+          const ta = (a.createdAt as { seconds?: number } | null | undefined)?.seconds ?? fallbackNow;
+          const tb = (b.createdAt as { seconds?: number } | null | undefined)?.seconds ?? fallbackNow;
+          return tb - ta;
+        }),
+      );
+    },
+    (err) => {
+      console.warn('Notifications live listener warning:', err);
+    },
+  );
+}
+
 export async function markNotificationRead(id: string): Promise<void> {
   const path = `notifications/${id}`;
   try {
@@ -947,6 +1048,34 @@ export async function fetchAnnouncements(): Promise<Announcement[]> {
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+export function subscribeAnnouncements(
+  onUpdate: (items: Announcement[]) => void,
+): () => void {
+  const q = query(
+    collection(db, 'announcements'),
+    where('category', 'in', ['department', 'academic', 'organization', 'event', 'notice', 'emergency']),
+    limit(40),
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const fallbackNow = Date.now() / 1000;
+      const rows = snap.docs.map((d) => d.data() as Announcement);
+      onUpdate(
+        rows.sort((a, b) => {
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          const ta = (a.createdAt as { seconds?: number } | null | undefined)?.seconds ?? fallbackNow;
+          const tb = (b.createdAt as { seconds?: number } | null | undefined)?.seconds ?? fallbackNow;
+          return tb - ta;
+        }),
+      );
+    },
+    (err) => {
+      console.warn('Announcements live listener warning:', err);
+    },
+  );
 }
 
 // --- Admin & Moderation Services ---
