@@ -54,6 +54,7 @@ export interface PublicProfile {
   totalReactions: number;
   notificationPrefs?: NotificationPreferences;
   unlockedStickerPacks?: string[];
+  unlockedGifPacks?: string[];
   createdAt: Timestamp | Date;
   updatedAt: Timestamp | Date;
 }
@@ -124,6 +125,8 @@ export interface Comment {
   content: string;
   stickerPackId?: string;
   stickerId?: string;
+  gifPackId?: string;
+  gifId?: string;
   likeCount: number;
   isDeleted: boolean;
   createdAt: Timestamp | Date;

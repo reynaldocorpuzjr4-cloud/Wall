@@ -9,6 +9,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Film,
   Flag,
   Lock,
   MessageSquareOff,
@@ -42,11 +43,16 @@ import {
   adminSaveCategory,
   adminSaveModerator,
   adminSaveSystemSettings,
+  adminSetUserGifPacks,
   adminSetUserStickerPacks,
   adminToggleUserSuspension,
   adminUpdatePost,
 } from '../lib/firestoreService.ts';
 import { auth, signOut } from '../lib/firebase.ts';
+import {
+  EXCLUSIVE_GIF_PACKS,
+  GIF_PACKS,
+} from '../data/gifs.ts';
 import {
   EXCLUSIVE_STICKER_PACKS,
   STICKER_PACKS,
@@ -67,6 +73,7 @@ import {
   type SystemSettings,
 } from '../types/index.ts';
 import { AvatarRenderer } from './AvatarRenderer.tsx';
+import { GifRenderer } from './GifRenderer.tsx';
 import { StickerRenderer } from './StickerRenderer.tsx';
 
 type AdminTab =
@@ -136,9 +143,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     suspendUsers: false,
   });
 
-  // Sticker pack grant state (Admin-only)
+  // Sticker & GIF pack grant state (Admin-only)
+  const [packMediaMode, setPackMediaMode] = useState<'stickers' | 'gifs'>('stickers');
+  const [inspectorPackTab, setInspectorPackTab] = useState<'stickers' | 'gifs'>('stickers');
   const [stickerTargetUid, setStickerTargetUid] = useState('');
   const [previewPackId, setPreviewPackId] = useState<string>(EXCLUSIVE_STICKER_PACKS[0].id);
+  const [previewGifPackId, setPreviewGifPackId] = useState<string>(EXCLUSIVE_GIF_PACKS[0].id);
   const [savingStickers, setSavingStickers] = useState(false);
   const [stickerNotice, setStickerNotice] = useState('');
 
@@ -397,11 +407,75 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
+  const handleToggleUserGifPack = async (
+    targetUser: PublicProfile,
+    packId: string,
+  ) => {
+    if (!isAdmin || savingStickers) return;
+    setSavingStickers(true);
+    setStickerNotice('');
+    try {
+      const current = targetUser.unlockedGifPacks || [];
+      const hasPack = current.includes(packId);
+      const next = hasPack
+        ? current.filter((id) => id !== packId)
+        : [...current, packId];
+      const updatedPacks = await adminSetUserGifPacks({
+        targetUser,
+        unlockedGifPacks: next,
+        actor: profile,
+        toggledPackId: packId,
+      });
+      setPublicUsers((prev) =>
+        prev.map((u) =>
+          u.userId === targetUser.userId ? { ...u, unlockedGifPacks: updatedPacks } : u,
+        ),
+      );
+      if (selectedAdminUser?.userId === targetUser.userId) {
+        setSelectedAdminUser({ ...selectedAdminUser, unlockedGifPacks: updatedPacks });
+      }
+      setStickerNotice(
+        `${hasPack ? 'Revoked' : 'Granted'} GIF pack for @${targetUser.username} (${updatedPacks.length}/9 exclusive GIF packs active).`,
+      );
+    } finally {
+      setSavingStickers(false);
+    }
+  };
+
+  const handleBulkUserGifPacks = async (targetUser: PublicProfile, grantAll: boolean) => {
+    if (!isAdmin || savingStickers) return;
+    setSavingStickers(true);
+    setStickerNotice('');
+    try {
+      const next = grantAll ? EXCLUSIVE_GIF_PACKS.map((p) => p.id) : [];
+      const updatedPacks = await adminSetUserGifPacks({
+        targetUser,
+        unlockedGifPacks: next,
+        actor: profile,
+      });
+      setPublicUsers((prev) =>
+        prev.map((u) =>
+          u.userId === targetUser.userId ? { ...u, unlockedGifPacks: updatedPacks } : u,
+        ),
+      );
+      if (selectedAdminUser?.userId === targetUser.userId) {
+        setSelectedAdminUser({ ...selectedAdminUser, unlockedGifPacks: updatedPacks });
+      }
+      setStickerNotice(
+        grantAll
+          ? `Granted all 9 exclusive GIF packs to @${targetUser.username}.`
+          : `Revoked all exclusive GIF packs from @${targetUser.username}.`,
+      );
+    } finally {
+      setSavingStickers(false);
+    }
+  };
+
   const navItems: { id: AdminTab; label: string; icon: React.ReactNode; adminOnly?: boolean }[] = [
     { id: 'analytics', label: 'Analytics', icon: <BarChart3 className="w-4 h-4" /> },
     { id: 'posts', label: 'Posts & Categories', icon: <FileText className="w-4 h-4" /> },
     { id: 'users', label: 'User Management', icon: <Users className="w-4 h-4" /> },
-    { id: 'stickers', label: 'Sticker Packs', icon: <Sticker className="w-4 h-4" />, adminOnly: true },
+    { id: 'stickers', label: 'Stickers & GIFs', icon: <Sticker className="w-4 h-4" />, adminOnly: true },
     { id: 'reports', label: 'Reports', icon: <Flag className="w-4 h-4" /> },
     { id: 'moderators', label: 'Moderators', icon: <UserCog className="w-4 h-4" />, adminOnly: true },
     { id: 'settings', label: 'System Settings', icon: <Settings className="w-4 h-4" />, adminOnly: true },
@@ -1102,61 +1176,149 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
 
                       {isAdmin && (
-                        <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1">
-                              <Sticker className="w-3.5 h-3.5 text-amber-500" />
-                              Exclusive Sticker Packs ({(selectedAdminUser.unlockedStickerPacks || []).length}/9)
-                            </span>
+                        <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 space-y-2.5">
+                          <div className="flex items-center gap-1 rounded-xl ee-glass-inset p-1">
                             <button
                               type="button"
-                              disabled={savingStickers}
-                              onClick={() =>
-                                handleBulkUserPacks(
-                                  selectedAdminUser,
-                                  (selectedAdminUser.unlockedStickerPacks || []).length < 9,
-                                )
-                              }
-                              className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
+                              onClick={() => setInspectorPackTab('stickers')}
+                              className={`flex-1 inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                                inspectorPackTab === 'stickers'
+                                  ? 'bg-[#0A192F] text-white dark:bg-amber-400 dark:text-slate-950'
+                                  : 'text-slate-600 dark:text-slate-300'
+                              }`}
                             >
-                              {(selectedAdminUser.unlockedStickerPacks || []).length < 9
-                                ? 'Grant All 9'
-                                : 'Revoke All'}
+                              <Sticker className="w-3 h-3" />
+                              Stickers ({(selectedAdminUser.unlockedStickerPacks || []).length}/9)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setInspectorPackTab('gifs')}
+                              className={`flex-1 inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                                inspectorPackTab === 'gifs'
+                                  ? 'bg-[#0A192F] text-white dark:bg-amber-400 dark:text-slate-950'
+                                  : 'text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              <Film className="w-3 h-3" />
+                              GIFs ({(selectedAdminUser.unlockedGifPacks || []).length}/9)
                             </button>
                           </div>
-                          <div className="grid grid-cols-1 gap-1.5 max-h-56 overflow-y-auto pr-1">
-                            {EXCLUSIVE_STICKER_PACKS.map((pack) => {
-                              const granted = (selectedAdminUser.unlockedStickerPacks || []).includes(pack.id);
-                              return (
+
+                          {inspectorPackTab === 'stickers' ? (
+                            <>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1">
+                                  <Sticker className="w-3.5 h-3.5 text-amber-500" />
+                                  Exclusive Sticker Packs ({(selectedAdminUser.unlockedStickerPacks || []).length}/9)
+                                </span>
                                 <button
-                                  key={pack.id}
                                   type="button"
                                   disabled={savingStickers}
-                                  onClick={() => handleToggleUserPack(selectedAdminUser, pack.id)}
-                                  className={`flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 border text-left transition cursor-pointer ${
-                                    granted
-                                      ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-800 dark:text-emerald-200'
-                                      : 'ee-glass-inset text-slate-700 dark:text-slate-300 hover:bg-white/75 dark:hover:bg-slate-800/70'
-                                  }`}
+                                  onClick={() =>
+                                    handleBulkUserPacks(
+                                      selectedAdminUser,
+                                      (selectedAdminUser.unlockedStickerPacks || []).length < 9,
+                                    )
+                                  }
+                                  className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
                                 >
-                                  <span className="truncate font-semibold">
-                                    #{pack.number} {pack.name}
-                                  </span>
-                                  <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-bold">
-                                    {granted ? (
-                                      <>
-                                        <Unlock className="w-3 h-3" /> Granted
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Lock className="w-3 h-3" /> Locked
-                                      </>
-                                    )}
-                                  </span>
+                                  {(selectedAdminUser.unlockedStickerPacks || []).length < 9
+                                    ? 'Grant All 9'
+                                    : 'Revoke All'}
                                 </button>
-                              );
-                            })}
-                          </div>
+                              </div>
+                              <div className="grid grid-cols-1 gap-1.5 max-h-56 overflow-y-auto pr-1">
+                                {EXCLUSIVE_STICKER_PACKS.map((pack) => {
+                                  const granted = (selectedAdminUser.unlockedStickerPacks || []).includes(pack.id);
+                                  return (
+                                    <button
+                                      key={pack.id}
+                                      type="button"
+                                      disabled={savingStickers}
+                                      onClick={() => handleToggleUserPack(selectedAdminUser, pack.id)}
+                                      className={`flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 border text-left transition cursor-pointer ${
+                                        granted
+                                          ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-800 dark:text-emerald-200'
+                                          : 'ee-glass-inset text-slate-700 dark:text-slate-300 hover:bg-white/75 dark:hover:bg-slate-800/70'
+                                      }`}
+                                    >
+                                      <span className="truncate font-semibold">
+                                        #{pack.number} {pack.name}
+                                      </span>
+                                      <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-bold">
+                                        {granted ? (
+                                          <>
+                                            <Unlock className="w-3 h-3" /> Granted
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Lock className="w-3 h-3" /> Locked
+                                          </>
+                                        )}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1">
+                                  <Film className="w-3.5 h-3.5 text-amber-500" />
+                                  Exclusive GIF Packs ({(selectedAdminUser.unlockedGifPacks || []).length}/9)
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={savingStickers}
+                                  onClick={() =>
+                                    handleBulkUserGifPacks(
+                                      selectedAdminUser,
+                                      (selectedAdminUser.unlockedGifPacks || []).length < 9,
+                                    )
+                                  }
+                                  className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
+                                >
+                                  {(selectedAdminUser.unlockedGifPacks || []).length < 9
+                                    ? 'Grant All 9'
+                                    : 'Revoke All'}
+                                </button>
+                              </div>
+                              <div className="grid grid-cols-1 gap-1.5 max-h-56 overflow-y-auto pr-1">
+                                {EXCLUSIVE_GIF_PACKS.map((pack) => {
+                                  const granted = (selectedAdminUser.unlockedGifPacks || []).includes(pack.id);
+                                  return (
+                                    <button
+                                      key={pack.id}
+                                      type="button"
+                                      disabled={savingStickers}
+                                      onClick={() => handleToggleUserGifPack(selectedAdminUser, pack.id)}
+                                      className={`flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 border text-left transition cursor-pointer ${
+                                        granted
+                                          ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-800 dark:text-emerald-200'
+                                          : 'ee-glass-inset text-slate-700 dark:text-slate-300 hover:bg-white/75 dark:hover:bg-slate-800/70'
+                                      }`}
+                                    >
+                                      <span className="truncate font-semibold">
+                                        #{pack.number} {pack.name}
+                                      </span>
+                                      <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-bold">
+                                        {granted ? (
+                                          <>
+                                            <Unlock className="w-3 h-3" /> Granted
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Lock className="w-3 h-3" /> Locked
+                                          </>
+                                        )}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1172,205 +1334,374 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* 3b. ADMIN EXCLUSIVE STICKER PACKS MANAGER (1 FREE + 9 ADMIN-ONLY) */}
+      {/* 3b. ADMIN EXCLUSIVE STICKER & GIF PACKS MANAGER (1 FREE + 9 ADMIN-ONLY EACH) */}
       {tab === 'stickers' && isAdmin && (() => {
         const activeUser =
           publicUsers.find((u) => u.userId === stickerTargetUid) || publicUsers[0] || null;
         const previewPack =
           STICKER_PACKS.find((p) => p.id === previewPackId) || STICKER_PACKS[0];
+        const previewGifPack =
+          GIF_PACKS.find((p) => p.id === previewGifPackId) || GIF_PACKS[0];
 
         return (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-5 rounded-2xl ee-glass-card p-5 space-y-4">
-              <div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-amber-500" />
-                  Grant Exclusive Sticker Packs (9 Packs)
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Pack 1 is free for every student. Only Admin can unlock Packs 2–10 for selected accounts.
-                </p>
-              </div>
-
-              {stickerNotice && (
-                <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-3 py-2 text-xs font-medium text-emerald-800 dark:text-emerald-200">
-                  {stickerNotice}
-                </div>
-              )}
-
-              <label className="block space-y-1.5">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Select Student / User Account
-                </span>
-                <select
-                  value={activeUser?.userId || ''}
-                  onChange={(e) => setStickerTargetUid(e.target.value)}
-                  className="w-full rounded-xl ee-glass-inset px-3 py-2.5 text-sm text-slate-900 dark:text-white"
-                >
-                  {publicUsers.map((u) => (
-                    <option key={u.userId} value={u.userId}>
-                      @{u.username} ({(u.unlockedStickerPacks || []).length}/9 exclusive packs)
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              {activeUser && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2 rounded-xl ee-glass-inset p-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <AvatarRenderer
-                        avatarType={activeUser.avatarType}
-                        avatarId={activeUser.avatarId}
-                        customAvatarUrl={activeUser.customAvatarUrl}
-                        size="sm"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                          @{activeUser.username}
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          {(activeUser.unlockedStickerPacks || []).length}/9 Exclusive + Pack 1 Free
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        disabled={savingStickers}
-                        onClick={() => handleBulkUserPacks(activeUser, true)}
-                        className="rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 hover:bg-amber-300 cursor-pointer"
-                      >
-                        Grant All 9
-                      </button>
-                      <button
-                        type="button"
-                        disabled={savingStickers}
-                        onClick={() => handleBulkUserPacks(activeUser, false)}
-                        className="rounded-lg ee-glass-inset px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                      >
-                        Revoke All
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    {EXCLUSIVE_STICKER_PACKS.map((pack) => {
-                      const granted = (activeUser.unlockedStickerPacks || []).includes(pack.id);
-                      return (
-                        <div
-                          key={pack.id}
-                          className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 border transition ${
-                            granted
-                              ? 'bg-emerald-500/12 border-emerald-400/40'
-                              : 'ee-glass-inset'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => setPreviewPackId(pack.id)}
-                            className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
-                          >
-                            <StickerRenderer sticker={pack.stickers[0]} size="xs" />
-                            <div className="min-w-0">
-                              <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                                Pack {pack.number}: {pack.name}
-                              </div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                                25 live animated stickers
-                              </div>
-                            </div>
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={savingStickers}
-                            onClick={() => handleToggleUserPack(activeUser, pack.id)}
-                            className={`shrink-0 min-h-[34px] inline-flex items-center gap-1 rounded-xl px-3 py-1 text-xs font-bold transition cursor-pointer ${
-                              granted
-                                ? 'bg-rose-500/15 border border-rose-400/40 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25'
-                                : 'bg-[#0A192F] dark:bg-amber-400 text-white dark:text-slate-950 hover:opacity-90'
-                            }`}
-                          >
-                            {granted ? (
-                              <>
-                                <X className="w-3.5 h-3.5" /> Revoke
-                              </>
-                            ) : (
-                              <>
-                                <Check className="w-3.5 h-3.5" /> Give Pack
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+          <div className="space-y-4">
+            {/* Switch between Sticker Packs & GIF Packs */}
+            <div className="inline-flex items-center gap-1.5 rounded-2xl ee-glass-card p-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setPackMediaMode('stickers');
+                  setStickerNotice('');
+                }}
+                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition cursor-pointer ${
+                  packMediaMode === 'stickers'
+                    ? 'bg-[#0A192F] text-white dark:bg-amber-400 dark:text-slate-950 shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Sticker className="w-4 h-4" />
+                Sticker Packs (1 Free + 9 Exclusive)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPackMediaMode('gifs');
+                  setStickerNotice('');
+                }}
+                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition cursor-pointer ${
+                  packMediaMode === 'gifs'
+                    ? 'bg-[#0A192F] text-white dark:bg-amber-400 dark:text-slate-950 shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Film className="w-4 h-4" />
+                GIF Packs (1 Free + 9 Exclusive)
+              </button>
             </div>
 
-            <div className="lg:col-span-7 rounded-2xl ee-glass-card p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-5 rounded-2xl ee-glass-card p-5 space-y-4">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                    Live Pack Showcase ({STICKER_PACKS.length} Packs × 25 = 250 Stickers)
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-amber-500" />
+                    {packMediaMode === 'stickers'
+                      ? 'Grant Exclusive Sticker Packs (9 Packs)'
+                      : 'Grant Exclusive GIF Packs (9 Packs)'}
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Click any pack to preview all 25 unique live animated sticker designs.
+                    Pack 1 is free for every student. Only Admin can unlock Packs 2–10 for selected accounts.
                   </p>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-                {STICKER_PACKS.map((pack) => (
-                  <button
-                    key={pack.id}
-                    type="button"
-                    onClick={() => setPreviewPackId(pack.id)}
-                    className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold border transition cursor-pointer ${
-                      previewPack.id === pack.id
-                        ? 'bg-[#0A192F] text-white border-amber-400/60 dark:bg-amber-400 dark:text-slate-950'
-                        : 'ee-glass-inset text-slate-700 dark:text-slate-200'
-                    }`}
-                  >
-                    #{pack.number} {pack.isFreeForAll ? 'Free' : 'VIP'}
-                  </button>
-                ))}
-              </div>
-
-              <div className="rounded-xl ee-glass-inset p-3 flex items-center justify-between gap-2">
-                <div>
-                  <div className="text-sm font-extrabold text-slate-900 dark:text-white">
-                    Pack {previewPack.number}: {previewPack.name}
+                {stickerNotice && (
+                  <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-3 py-2 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+                    {stickerNotice}
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {previewPack.tagline}
+                )}
+
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Select Student / User Account
+                  </span>
+                  <select
+                    value={activeUser?.userId || ''}
+                    onChange={(e) => setStickerTargetUid(e.target.value)}
+                    className="w-full rounded-xl ee-glass-inset px-3 py-2.5 text-sm text-slate-900 dark:text-white"
+                  >
+                    {publicUsers.map((u) => (
+                      <option key={u.userId} value={u.userId}>
+                        @{u.username} (
+                        {packMediaMode === 'stickers'
+                          ? `${(u.unlockedStickerPacks || []).length}/9 sticker packs`
+                          : `${(u.unlockedGifPacks || []).length}/9 GIF packs`}
+                        )
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {activeUser && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2 rounded-xl ee-glass-inset p-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <AvatarRenderer
+                          avatarType={activeUser.avatarType}
+                          avatarId={activeUser.avatarId}
+                          customAvatarUrl={activeUser.customAvatarUrl}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                            @{activeUser.username}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {packMediaMode === 'stickers'
+                              ? `${(activeUser.unlockedStickerPacks || []).length}/9 Exclusive + Pack 1 Free`
+                              : `${(activeUser.unlockedGifPacks || []).length}/9 Exclusive + GIF Pack 1 Free`}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={savingStickers}
+                          onClick={() =>
+                            packMediaMode === 'stickers'
+                              ? handleBulkUserPacks(activeUser, true)
+                              : handleBulkUserGifPacks(activeUser, true)
+                          }
+                          className="rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 hover:bg-amber-300 cursor-pointer"
+                        >
+                          Grant All 9
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingStickers}
+                          onClick={() =>
+                            packMediaMode === 'stickers'
+                              ? handleBulkUserPacks(activeUser, false)
+                              : handleBulkUserGifPacks(activeUser, false)
+                          }
+                          className="rounded-lg ee-glass-inset px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                        >
+                          Revoke All
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      {packMediaMode === 'stickers'
+                        ? EXCLUSIVE_STICKER_PACKS.map((pack) => {
+                            const granted = (activeUser.unlockedStickerPacks || []).includes(pack.id);
+                            return (
+                              <div
+                                key={pack.id}
+                                className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 border transition ${
+                                  granted
+                                    ? 'bg-emerald-500/12 border-emerald-400/40'
+                                    : 'ee-glass-inset'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewPackId(pack.id)}
+                                  className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
+                                >
+                                  <StickerRenderer sticker={pack.stickers[0]} size="xs" />
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                      Pack {pack.number}: {pack.name}
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                      25 live animated stickers
+                                    </div>
+                                  </div>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={savingStickers}
+                                  onClick={() => handleToggleUserPack(activeUser, pack.id)}
+                                  className={`shrink-0 min-h-[34px] inline-flex items-center gap-1 rounded-xl px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                                    granted
+                                      ? 'bg-rose-500/15 border border-rose-400/40 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25'
+                                      : 'bg-[#0A192F] dark:bg-amber-400 text-white dark:text-slate-950 hover:opacity-90'
+                                  }`}
+                                >
+                                  {granted ? (
+                                    <>
+                                      <X className="w-3.5 h-3.5" /> Revoke
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Check className="w-3.5 h-3.5" /> Give Pack
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            );
+                          })
+                        : EXCLUSIVE_GIF_PACKS.map((pack) => {
+                            const granted = (activeUser.unlockedGifPacks || []).includes(pack.id);
+                            return (
+                              <div
+                                key={pack.id}
+                                className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 border transition ${
+                                  granted
+                                    ? 'bg-emerald-500/12 border-emerald-400/40'
+                                    : 'ee-glass-inset'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewGifPackId(pack.id)}
+                                  className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
+                                >
+                                  <GifRenderer
+                                    gif={pack.gifs[0]}
+                                    size="sm"
+                                    animated={false}
+                                    className="!w-14 !h-10 shrink-0"
+                                  />
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                      GIF Pack {pack.number}: {pack.name}
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                      25 looping animated GIFs
+                                    </div>
+                                  </div>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={savingStickers}
+                                  onClick={() => handleToggleUserGifPack(activeUser, pack.id)}
+                                  className={`shrink-0 min-h-[34px] inline-flex items-center gap-1 rounded-xl px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                                    granted
+                                      ? 'bg-rose-500/15 border border-rose-400/40 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25'
+                                      : 'bg-[#0A192F] dark:bg-amber-400 text-white dark:text-slate-950 hover:opacity-90'
+                                  }`}
+                                >
+                                  {granted ? (
+                                    <>
+                                      <X className="w-3.5 h-3.5" /> Revoke
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Check className="w-3.5 h-3.5" /> Give Pack
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            );
+                          })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="lg:col-span-7 rounded-2xl ee-glass-card p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                      {packMediaMode === 'stickers'
+                        ? `Live Sticker Showcase (${STICKER_PACKS.length} Packs × 25 = 250 Stickers)`
+                        : `Live GIF Showcase (${GIF_PACKS.length} Packs × 25 = 250 GIFs)`}
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {packMediaMode === 'stickers'
+                        ? 'Click any pack to preview all 25 unique live animated sticker designs.'
+                        : 'Click any pack to preview all 25 unique looping animated GIFs.'}
+                    </p>
                   </div>
                 </div>
-                <span
-                  className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${
-                    previewPack.isFreeForAll
-                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                      : 'bg-amber-400/20 text-amber-800 dark:text-amber-300'
-                  }`}
-                >
-                  {previewPack.isFreeForAll ? 'Free for All' : 'Admin Exclusive'}
-                </span>
-              </div>
 
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5 max-h-[30rem] overflow-y-auto pr-1">
-                {previewPack.stickers.map((stk) => (
-                  <div
-                    key={stk.id}
-                    className="rounded-xl ee-glass-inset p-2 flex flex-col items-center justify-center gap-1 text-center"
-                  >
-                    <StickerRenderer sticker={stk} size="md" animated />
-                    <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-200 truncate w-full">
-                      {stk.name}
-                    </span>
-                  </div>
-                ))}
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                  {packMediaMode === 'stickers'
+                    ? STICKER_PACKS.map((pack) => (
+                        <button
+                          key={pack.id}
+                          type="button"
+                          onClick={() => setPreviewPackId(pack.id)}
+                          className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold border transition cursor-pointer ${
+                            previewPack.id === pack.id
+                              ? 'bg-[#0A192F] text-white border-amber-400/60 dark:bg-amber-400 dark:text-slate-950'
+                              : 'ee-glass-inset text-slate-700 dark:text-slate-200'
+                          }`}
+                        >
+                          #{pack.number} {pack.isFreeForAll ? 'Free' : 'VIP'}
+                        </button>
+                      ))
+                    : GIF_PACKS.map((pack) => (
+                        <button
+                          key={pack.id}
+                          type="button"
+                          onClick={() => setPreviewGifPackId(pack.id)}
+                          className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold border transition cursor-pointer ${
+                            previewGifPack.id === pack.id
+                              ? 'bg-[#0A192F] text-white border-amber-400/60 dark:bg-amber-400 dark:text-slate-950'
+                              : 'ee-glass-inset text-slate-700 dark:text-slate-200'
+                          }`}
+                        >
+                          #{pack.number} {pack.isFreeForAll ? 'Free' : 'VIP'}
+                        </button>
+                      ))}
+                </div>
+
+                {packMediaMode === 'stickers' ? (
+                  <>
+                    <div className="rounded-xl ee-glass-inset p-3 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          Pack {previewPack.number}: {previewPack.name}
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                          {previewPack.tagline}
+                        </div>
+                      </div>
+                      <span
+                        className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${
+                          previewPack.isFreeForAll
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-amber-400/20 text-amber-800 dark:text-amber-300'
+                        }`}
+                      >
+                        {previewPack.isFreeForAll ? 'Free for All' : 'Admin Exclusive'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5 max-h-[30rem] overflow-y-auto pr-1">
+                      {previewPack.stickers.map((stk) => (
+                        <div
+                          key={stk.id}
+                          className="rounded-xl ee-glass-inset p-2 flex flex-col items-center justify-center gap-1 text-center"
+                        >
+                          <StickerRenderer sticker={stk} size="md" animated />
+                          <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-200 truncate w-full">
+                            {stk.name}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="rounded-xl ee-glass-inset p-3 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          GIF Pack {previewGifPack.number}: {previewGifPack.name}
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                          {previewGifPack.tagline}
+                        </div>
+                      </div>
+                      <span
+                        className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${
+                          previewGifPack.isFreeForAll
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-amber-400/20 text-amber-800 dark:text-amber-300'
+                        }`}
+                      >
+                        {previewGifPack.isFreeForAll ? 'Free for All' : 'Admin Exclusive'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[30rem] overflow-y-auto pr-1">
+                      {previewGifPack.gifs.map((gif) => (
+                        <div
+                          key={gif.id}
+                          className="rounded-xl ee-glass-inset p-2 flex flex-col items-center justify-center gap-1.5 text-center"
+                        >
+                          <GifRenderer gif={gif} size="sm" animated className="!w-full !h-20" />
+                          <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-200 truncate w-full">
+                            {gif.name}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>

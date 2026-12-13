@@ -1,7 +1,7 @@
-export const APP_VERSION = '2.2.2';
+export const APP_VERSION = '2.2.3';
 
 export const APP_DEFAULT_RELEASE_NOTES =
-  'Adds 10 live animated sticker packs (25 unique stickers per pack) for comments — Pack 1 free for all plus 9 exclusive packs granted by Admin.';
+  'Adds a Facebook-style Sticker & GIF drawer with search, Pack Store, borderless floating stickers, and 10 looping animated GIF packs (25 GIFs per pack — Pack 1 free + 9 Admin-exclusive).';
 
 export function normalizeVersion(version?: string): string {
   if (!version) return APP_VERSION;

@@ -30,6 +30,12 @@ import {
   getStickerById,
   isStickerPackUnlocked,
 } from '../data/stickers.ts';
+import {
+  EXCLUSIVE_GIF_PACKS,
+  getGifById,
+  getGifPackById,
+  isGifPackUnlocked,
+} from '../data/gifs.ts';
 import { DEFAULT_CATEGORIES, DEFAULT_SYSTEM_SETTINGS } from './safety.ts';
 import { APP_DEFAULT_RELEASE_NOTES, APP_VERSION, compareSemver, normalizeVersion } from './version.ts';
 import {
@@ -844,6 +850,8 @@ export async function addCommentToPost(params: {
   content: string;
   stickerPackId?: string;
   stickerId?: string;
+  gifPackId?: string;
+  gifId?: string;
   isAdmin?: boolean;
   parentCommentId?: string;
   parentAuthorId?: string;
@@ -851,7 +859,11 @@ export async function addCommentToPost(params: {
   const commentRef = doc(collection(db, 'posts', params.post.id, 'comments'));
   const path = `posts/${params.post.id}/comments/${commentRef.id}`;
 
-  let validatedStickerName = '';
+  let validatedMediaLabel = '';
+  if ((params.stickerPackId || params.stickerId) && (params.gifPackId || params.gifId)) {
+    throw new Error('Choose either a sticker or a GIF for a comment.');
+  }
+
   if (params.stickerPackId || params.stickerId) {
     const sticker = getStickerById(params.stickerId);
     if (!sticker || sticker.packId !== params.stickerPackId) {
@@ -860,7 +872,18 @@ export async function addCommentToPost(params: {
     if (!isStickerPackUnlocked(sticker.packId, params.actor, Boolean(params.isAdmin))) {
       throw new Error('This exclusive sticker pack can only be used after an Admin unlocks it for your account.');
     }
-    validatedStickerName = sticker.name;
+    validatedMediaLabel = `Sent animated sticker: ${sticker.name}`;
+  }
+
+  if (params.gifPackId || params.gifId) {
+    const gif = getGifById(params.gifId);
+    if (!gif || gif.packId !== params.gifPackId) {
+      throw new Error('Selected GIF is invalid.');
+    }
+    if (!isGifPackUnlocked(gif.packId, params.actor, Boolean(params.isAdmin))) {
+      throw new Error('This exclusive GIF pack can only be used after an Admin unlocks it for your account.');
+    }
+    validatedMediaLabel = `Sent GIF: ${gif.name}`;
   }
 
   const payload: Record<string, unknown> = {
@@ -881,6 +904,9 @@ export async function addCommentToPost(params: {
   if (params.stickerPackId && params.stickerId) {
     payload.stickerPackId = params.stickerPackId;
     payload.stickerId = params.stickerId;
+  } else if (params.gifPackId && params.gifId) {
+    payload.gifPackId = params.gifPackId;
+    payload.gifId = params.gifId;
   }
 
   if (params.actor.avatarType === 'custom' && params.actor.customAvatarUrl) {
@@ -903,7 +929,7 @@ export async function addCommentToPost(params: {
 
     const previewSnippet = params.content.trim()
       ? params.content.trim().slice(0, 80)
-      : `Sent animated sticker: ${validatedStickerName}`;
+      : validatedMediaLabel;
 
     if (params.parentCommentId && params.parentAuthorId && params.parentAuthorId !== params.actor.userId) {
       await createNotification({
@@ -1602,6 +1628,70 @@ export async function adminSetUserStickerPacks(params: {
         type: 'announcement',
         title: 'Exclusive Sticker Packs Unlocked!',
         message: `@${params.actor.username} unlocked ${sanitized.length} exclusive animated sticker packs for your comments!`,
+      });
+    }
+
+    return sanitized;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function adminSetUserGifPacks(params: {
+  targetUser: PublicProfile;
+  unlockedGifPacks: string[];
+  actor: PublicProfile;
+  toggledPackId?: string;
+}): Promise<string[]> {
+  const path = `publicProfiles/${params.targetUser.userId}`;
+  const validExclusiveIds = new Set(EXCLUSIVE_GIF_PACKS.map((p) => p.id));
+  const sanitized = Array.from(
+    new Set(params.unlockedGifPacks.filter((id) => validExclusiveIds.has(id))),
+  ).slice(0, 9);
+
+  try {
+    await updateDoc(doc(db, 'publicProfiles', params.targetUser.userId), {
+      unlockedGifPacks: sanitized,
+      updatedAt: serverTimestamp(),
+    });
+
+    const toggledPack = params.toggledPackId ? getGifPackById(params.toggledPackId) : undefined;
+    const isNowGranted = params.toggledPackId ? sanitized.includes(params.toggledPackId) : false;
+
+    await writeAuditLog({
+      actor: params.actor,
+      actorRole: 'EE Admin',
+      action: params.toggledPackId
+        ? isNowGranted
+          ? 'GRANT_GIF_PACK'
+          : 'REVOKE_GIF_PACK'
+        : 'UPDATE_GIF_PACKS',
+      targetType: 'publicProfile',
+      targetId: params.targetUser.userId,
+      details: toggledPack
+        ? `${isNowGranted ? 'Granted' : 'Revoked'} GIF Pack ${toggledPack.number} (${toggledPack.name}) for @${params.targetUser.username}`
+        : `Updated exclusive GIF packs (${sanitized.length}/9) for @${params.targetUser.username}`,
+    });
+
+    if (params.targetUser.userId !== params.actor.userId && isNowGranted && toggledPack) {
+      await createNotification({
+        recipientId: params.targetUser.userId,
+        actor: params.actor,
+        type: 'announcement',
+        title: 'Exclusive GIF Pack Unlocked!',
+        message: `@${params.actor.username} granted you GIF Pack ${toggledPack.number}: "${toggledPack.name}" (25 animated GIFs for comments)!`,
+      });
+    } else if (
+      params.targetUser.userId !== params.actor.userId &&
+      !params.toggledPackId &&
+      sanitized.length > (params.targetUser.unlockedGifPacks?.length || 0)
+    ) {
+      await createNotification({
+        recipientId: params.targetUser.userId,
+        actor: params.actor,
+        type: 'announcement',
+        title: 'Exclusive GIF Packs Unlocked!',
+        message: `@${params.actor.username} unlocked ${sanitized.length} exclusive animated GIF packs for your comments!`,
       });
     }
 

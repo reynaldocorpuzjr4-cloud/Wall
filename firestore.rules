@@ -73,7 +73,7 @@ service cloud.firestore {
           'userId', 'username', 'usernameLower', 'bio', 'avatarType', 'avatarId',
           'customAvatarUrl', 'customAvatarEffect', 'roleBadge', 'accountStatus',
           'totalPosts', 'totalComments', 'totalReactions', 'notificationPrefs',
-          'unlockedStickerPacks', 'createdAt', 'updatedAt'
+          'unlockedStickerPacks', 'unlockedGifPacks', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.userId)
         && data.username is string && data.username.size() >= 3 && data.username.size() <= 20 && data.username.matches('^[a-zA-Z0-9_]+$')
@@ -93,6 +93,11 @@ service cloud.firestore {
           data.unlockedStickerPacks is list
           && data.unlockedStickerPacks.size() <= 10
           && data.unlockedStickerPacks.hasOnly(['pack-01', 'pack-02', 'pack-03', 'pack-04', 'pack-05', 'pack-06', 'pack-07', 'pack-08', 'pack-09', 'pack-10'])
+        ))
+        && (!('unlockedGifPacks' in data) || (
+          data.unlockedGifPacks is list
+          && data.unlockedGifPacks.size() <= 10
+          && data.unlockedGifPacks.hasOnly(['gif-pack-01', 'gif-pack-02', 'gif-pack-03', 'gif-pack-04', 'gif-pack-05', 'gif-pack-06', 'gif-pack-07', 'gif-pack-08', 'gif-pack-09', 'gif-pack-10'])
         ))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -201,7 +206,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'postId', 'parentCommentId', 'authorId', 'authorUsername',
           'authorAvatarType', 'authorAvatarId', 'authorCustomAvatarUrl', 'authorCustomAvatarEffect',
-          'content', 'stickerPackId', 'stickerId', 'likeCount', 'isDeleted', 'createdAt', 'updatedAt'
+          'content', 'stickerPackId', 'stickerId', 'gifPackId', 'gifId',
+          'likeCount', 'isDeleted', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && isValidId(data.postId)
@@ -215,7 +221,11 @@ service cloud.firestore {
         && (('stickerPackId' in data) == ('stickerId' in data))
         && (!('stickerPackId' in data) || data.stickerPackId in ['pack-01', 'pack-02', 'pack-03', 'pack-04', 'pack-05', 'pack-06', 'pack-07', 'pack-08', 'pack-09', 'pack-10'])
         && (!('stickerId' in data) || (data.stickerId is string && data.stickerId.size() >= 1 && data.stickerId.size() <= 64 && data.stickerId.matches('^[a-zA-Z0-9_\\-]+$')))
-        && data.content is string && data.content.size() <= 1000 && (data.content.size() >= 1 || ('stickerId' in data))
+        && (('gifPackId' in data) == ('gifId' in data))
+        && (!('gifPackId' in data) || data.gifPackId in ['gif-pack-01', 'gif-pack-02', 'gif-pack-03', 'gif-pack-04', 'gif-pack-05', 'gif-pack-06', 'gif-pack-07', 'gif-pack-08', 'gif-pack-09', 'gif-pack-10'])
+        && (!('gifId' in data) || (data.gifId is string && data.gifId.size() >= 1 && data.gifId.size() <= 64 && data.gifId.matches('^[a-zA-Z0-9_\\-]+$')))
+        && !('stickerId' in data && 'gifId' in data)
+        && data.content is string && data.content.size() <= 1000 && (data.content.size() >= 1 || ('stickerId' in data) || ('gifId' in data))
         && data.likeCount is int && data.likeCount >= 0
         && data.isDeleted is bool
         && data.createdAt is timestamp
@@ -358,6 +368,7 @@ service cloud.firestore {
         && (incoming().roleBadge == 'EE Student' || (isAdmin() && incoming().roleBadge == 'EE Admin'))
         && (!isReservedAdminAvatar(incoming().avatarId) || isAdmin())
         && (!('unlockedStickerPacks' in incoming()) || incoming().unlockedStickerPacks.size() == 0 || isAdmin())
+        && (!('unlockedGifPacks' in incoming()) || incoming().unlockedGifPacks.size() == 0 || isAdmin())
         && incoming().accountStatus == 'active'
         && incoming().totalPosts == 0
         && incoming().totalComments == 0
@@ -539,6 +550,16 @@ service cloud.firestore {
               exists(/databases/$(database)/documents/publicProfiles/$(request.auth.uid))
               && ('unlockedStickerPacks' in get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data)
               && (incoming().stickerPackId in get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.unlockedStickerPacks)
+            )
+          )
+          && (
+            !('gifPackId' in incoming())
+            || incoming().gifPackId == 'gif-pack-01'
+            || isAdmin()
+            || (
+              exists(/databases/$(database)/documents/publicProfiles/$(request.auth.uid))
+              && ('unlockedGifPacks' in get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data)
+              && (incoming().gifPackId in get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.unlockedGifPacks)
             )
           )
           && incoming().likeCount == 0
