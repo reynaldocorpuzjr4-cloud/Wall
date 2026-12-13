@@ -255,6 +255,61 @@
   animation: ee-crown-shimmer 2.1s infinite ease-in-out;
 }
 
+@keyframes ee-reaction-float {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-1.5px) scale(1.06);
+  }
+}
+
+@keyframes ee-photo-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4) rotate(-12deg);
+  }
+  28% {
+    opacity: 1;
+    transform: translate(-50%, -68%) scale(1.28) rotate(6deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -95%) scale(1.05) rotate(-3deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -135%) scale(0.85) rotate(0deg);
+  }
+}
+
+@keyframes ee-hold-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(251, 191, 36, 0);
+  }
+}
+
+.ee-reaction-volt:hover,
+.ee-reaction-love:hover,
+.ee-reaction-haha:hover,
+.ee-reaction-sad:hover,
+.ee-reaction-angry:hover {
+  animation: ee-reaction-float 0.7s ease-in-out infinite;
+}
+
+.ee-photo-burst-anim {
+  animation: ee-photo-burst 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ee-photo-pressing {
+  transform: scale(0.985);
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.75), 0 14px 32px -10px rgba(245, 158, 11, 0.45);
+  animation: ee-hold-ring 0.45s ease-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ee-anim-blink,
   .ee-anim-head-bob,
@@ -264,7 +319,14 @@
   .ee-anim-scan,
   .ee-anim-spark,
   .ee-anim-orbit,
-  .ee-anim-crown-shimmer {
+  .ee-anim-crown-shimmer,
+  .ee-reaction-volt,
+  .ee-reaction-love,
+  .ee-reaction-haha,
+  .ee-reaction-sad,
+  .ee-reaction-angry,
+  .ee-photo-burst-anim,
+  .ee-photo-pressing {
     animation: none !important;
   }
 }
@@ -277,6 +339,13 @@
 .ee-reduced-motion .ee-anim-scan,
 .ee-reduced-motion .ee-anim-spark,
 .ee-reduced-motion .ee-anim-orbit,
-.ee-reduced-motion .ee-anim-crown-shimmer {
+.ee-reduced-motion .ee-anim-crown-shimmer,
+.ee-reduced-motion .ee-reaction-volt,
+.ee-reduced-motion .ee-reaction-love,
+.ee-reduced-motion .ee-reaction-haha,
+.ee-reduced-motion .ee-reaction-sad,
+.ee-reduced-motion .ee-reaction-angry,
+.ee-reduced-motion .ee-photo-burst-anim,
+.ee-reduced-motion .ee-photo-pressing {
   animation: none !important;
 }

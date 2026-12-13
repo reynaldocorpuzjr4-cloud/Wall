@@ -754,12 +754,19 @@ export async function togglePostReaction(params: {
 
     // Notify post author on new reaction
     if (result.newReaction && params.post.authorId !== params.actor.userId) {
+      const reactionLabels: Record<ReactionType, string> = {
+        like: 'Volt ⚡',
+        love: 'Arc Love ❤️‍🔥',
+        haha: 'Short-Circuit 🤪',
+        sad: 'Low Batt 🪫',
+        angry: 'Overload ⛈️',
+      };
       await createNotification({
         recipientId: params.post.authorId,
         actor: params.actor,
         type: 'reaction',
         title: 'New reaction on your post',
-        message: `@${params.actor.username} reacted (${result.newReaction}) to your post.`,
+        message: `@${params.actor.username} reacted with ${reactionLabels[result.newReaction]} to your post.`,
         postId: params.post.id,
       });
     }

@@ -1,7 +1,7 @@
-export const APP_VERSION = '2.2.0';
+export const APP_VERSION = '2.2.1';
 
 export const APP_DEFAULT_RELEASE_NOTES =
-  'Includes real-time instant feed & notification sync, full frosted glassmorphism UI across light & dark modes, and performance improvements.';
+  'Introduces unique animated EE reaction emojis and long-press on any post photo to select and react with a glassmorphism picker.';
 
 export function normalizeVersion(version?: string): string {
   if (!version) return APP_VERSION;
