@@ -19,6 +19,7 @@
         "totalComments": { "type": "number" },
         "totalReactions": { "type": "number" },
         "notificationPrefs": { "type": "object" },
+        "unlockedStickerPacks": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -133,7 +134,9 @@
         "authorAvatarId": { "type": "string", "minLength": 1, "maxLength": 64 },
         "authorCustomAvatarUrl": { "type": "string", "maxLength": 400000 },
         "authorCustomAvatarEffect": { "type": "string", "maxLength": 32 },
-        "content": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "content": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "stickerPackId": { "type": "string", "maxLength": 32 },
+        "stickerId": { "type": "string", "maxLength": 64 },
         "likeCount": { "type": "number" },
         "isDeleted": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },

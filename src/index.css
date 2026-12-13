@@ -310,6 +310,51 @@
   animation: ee-hold-ring 0.45s ease-out infinite;
 }
 
+@keyframes ee-stk-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.03); }
+}
+
+@keyframes ee-stk-pulse {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px rgba(251, 191, 36, 0.35)); }
+  50% { transform: scale(1.06); filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.7)); }
+}
+
+@keyframes ee-stk-wiggle {
+  0%, 100% { transform: rotate(-3deg) scale(1); }
+  50% { transform: rotate(3.5deg) scale(1.04); }
+}
+
+@keyframes ee-stk-zap {
+  0%, 88%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  90% { transform: scale(1.09) rotate(-3deg); opacity: 0.92; }
+  94% { transform: scale(0.97) rotate(3deg); opacity: 1; }
+  97% { transform: scale(1.06) rotate(-1.5deg); }
+}
+
+@keyframes ee-stk-bounce {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  40% { transform: translateY(-5px) scaleY(1.04); }
+  70% { transform: translateY(1px) scaleY(0.96); }
+}
+
+@keyframes ee-stk-scan {
+  0%, 100% { transform: translateY(-2px); opacity: 0.75; }
+  50% { transform: translateY(3px); opacity: 1; }
+}
+
+.ee-stk-float { animation: ee-stk-float 2.6s ease-in-out infinite; }
+.ee-stk-pulse-glow { animation: ee-stk-pulse 2.2s ease-in-out infinite; }
+.ee-stk-wiggle { animation: ee-stk-wiggle 2.1s ease-in-out infinite; }
+.ee-stk-spark-zap { animation: ee-stk-zap 2.4s ease-in-out infinite; }
+.ee-stk-bounce-pop { animation: ee-stk-bounce 1.9s ease-in-out infinite; }
+.ee-stk-wave-scan { animation: ee-stk-scan 2.3s ease-in-out infinite; }
+.ee-stk-spin-orbit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ee-orbit 8s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ee-anim-blink,
   .ee-anim-head-bob,
@@ -326,7 +371,14 @@
   .ee-reaction-sad,
   .ee-reaction-angry,
   .ee-photo-burst-anim,
-  .ee-photo-pressing {
+  .ee-photo-pressing,
+  .ee-stk-float,
+  .ee-stk-pulse-glow,
+  .ee-stk-wiggle,
+  .ee-stk-spark-zap,
+  .ee-stk-bounce-pop,
+  .ee-stk-wave-scan,
+  .ee-stk-spin-orbit {
     animation: none !important;
   }
 }
@@ -346,6 +398,13 @@
 .ee-reduced-motion .ee-reaction-sad,
 .ee-reduced-motion .ee-reaction-angry,
 .ee-reduced-motion .ee-photo-burst-anim,
-.ee-reduced-motion .ee-photo-pressing {
+.ee-reduced-motion .ee-photo-pressing,
+.ee-reduced-motion .ee-stk-float,
+.ee-reduced-motion .ee-stk-pulse-glow,
+.ee-reduced-motion .ee-stk-wiggle,
+.ee-reduced-motion .ee-stk-spark-zap,
+.ee-reduced-motion .ee-stk-bounce-pop,
+.ee-reduced-motion .ee-stk-wave-scan,
+.ee-reduced-motion .ee-stk-spin-orbit {
   animation: none !important;
 }

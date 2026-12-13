@@ -1,7 +1,7 @@
-export const APP_VERSION = '2.2.1';
+export const APP_VERSION = '2.2.2';
 
 export const APP_DEFAULT_RELEASE_NOTES =
-  'Introduces unique animated EE reaction emojis and long-press on any post photo to select and react with a glassmorphism picker.';
+  'Adds 10 live animated sticker packs (25 unique stickers per pack) for comments — Pack 1 free for all plus 9 exclusive packs granted by Admin.';
 
 export function normalizeVersion(version?: string): string {
   if (!version) return APP_VERSION;

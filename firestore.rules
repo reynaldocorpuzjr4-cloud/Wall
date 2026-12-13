@@ -73,7 +73,7 @@ service cloud.firestore {
           'userId', 'username', 'usernameLower', 'bio', 'avatarType', 'avatarId',
           'customAvatarUrl', 'customAvatarEffect', 'roleBadge', 'accountStatus',
           'totalPosts', 'totalComments', 'totalReactions', 'notificationPrefs',
-          'createdAt', 'updatedAt'
+          'unlockedStickerPacks', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.userId)
         && data.username is string && data.username.size() >= 3 && data.username.size() <= 20 && data.username.matches('^[a-zA-Z0-9_]+$')
@@ -89,6 +89,11 @@ service cloud.firestore {
         && data.totalComments is int && data.totalComments >= 0
         && data.totalReactions is int && data.totalReactions >= 0
         && (!('notificationPrefs' in data) || data.notificationPrefs is map)
+        && (!('unlockedStickerPacks' in data) || (
+          data.unlockedStickerPacks is list
+          && data.unlockedStickerPacks.size() <= 10
+          && data.unlockedStickerPacks.hasOnly(['pack-01', 'pack-02', 'pack-03', 'pack-04', 'pack-05', 'pack-06', 'pack-07', 'pack-08', 'pack-09', 'pack-10'])
+        ))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -196,7 +201,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'postId', 'parentCommentId', 'authorId', 'authorUsername',
           'authorAvatarType', 'authorAvatarId', 'authorCustomAvatarUrl', 'authorCustomAvatarEffect',
-          'content', 'likeCount', 'isDeleted', 'createdAt', 'updatedAt'
+          'content', 'stickerPackId', 'stickerId', 'likeCount', 'isDeleted', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && isValidId(data.postId)
@@ -207,7 +212,10 @@ service cloud.firestore {
         && data.authorAvatarId is string && data.authorAvatarId.size() >= 1 && data.authorAvatarId.size() <= 64
         && (!('authorCustomAvatarUrl' in data) || (data.authorCustomAvatarUrl is string && data.authorCustomAvatarUrl.size() <= 400000))
         && (!('authorCustomAvatarEffect' in data) || (data.authorCustomAvatarEffect is string && data.authorCustomAvatarEffect.size() <= 32))
-        && data.content is string && data.content.size() >= 1 && data.content.size() <= 1000
+        && (('stickerPackId' in data) == ('stickerId' in data))
+        && (!('stickerPackId' in data) || data.stickerPackId in ['pack-01', 'pack-02', 'pack-03', 'pack-04', 'pack-05', 'pack-06', 'pack-07', 'pack-08', 'pack-09', 'pack-10'])
+        && (!('stickerId' in data) || (data.stickerId is string && data.stickerId.size() >= 1 && data.stickerId.size() <= 64 && data.stickerId.matches('^[a-zA-Z0-9_\\-]+$')))
+        && data.content is string && data.content.size() <= 1000 && (data.content.size() >= 1 || ('stickerId' in data))
         && data.likeCount is int && data.likeCount >= 0
         && data.isDeleted is bool
         && data.createdAt is timestamp
@@ -349,6 +357,7 @@ service cloud.firestore {
         && incoming().userId == request.auth.uid
         && (incoming().roleBadge == 'EE Student' || (isAdmin() && incoming().roleBadge == 'EE Admin'))
         && (!isReservedAdminAvatar(incoming().avatarId) || isAdmin())
+        && (!('unlockedStickerPacks' in incoming()) || incoming().unlockedStickerPacks.size() == 0 || isAdmin())
         && incoming().accountStatus == 'active'
         && incoming().totalPosts == 0
         && incoming().totalComments == 0
@@ -522,6 +531,16 @@ service cloud.firestore {
           && incoming().postId == postId
           && incoming().authorId == request.auth.uid
           && (!isReservedAdminAvatar(incoming().authorAvatarId) || isAdmin())
+          && (
+            !('stickerPackId' in incoming())
+            || incoming().stickerPackId == 'pack-01'
+            || isAdmin()
+            || (
+              exists(/databases/$(database)/documents/publicProfiles/$(request.auth.uid))
+              && ('unlockedStickerPacks' in get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data)
+              && (incoming().stickerPackId in get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.unlockedStickerPacks)
+            )
+          )
           && incoming().likeCount == 0
           && incoming().isDeleted == false
           && incoming().createdAt == request.time

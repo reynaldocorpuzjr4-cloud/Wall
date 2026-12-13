@@ -24,6 +24,12 @@ import {
   handleFirestoreError,
 } from './firebase.ts';
 import { ADMIN_CROWN_AVATAR_ID } from '../data/avatars.ts';
+import {
+  EXCLUSIVE_STICKER_PACKS,
+  getPackById,
+  getStickerById,
+  isStickerPackUnlocked,
+} from '../data/stickers.ts';
 import { DEFAULT_CATEGORIES, DEFAULT_SYSTEM_SETTINGS } from './safety.ts';
 import { APP_DEFAULT_RELEASE_NOTES, APP_VERSION, compareSemver, normalizeVersion } from './version.ts';
 import {
@@ -777,6 +783,23 @@ export async function togglePostReaction(params: {
   }
 }
 
+export function subscribeOwnPublicProfile(
+  uid: string,
+  onUpdate: (profile: PublicProfile) => void,
+): () => void {
+  return onSnapshot(
+    doc(db, 'publicProfiles', uid),
+    (snap) => {
+      if (snap.exists()) {
+        onUpdate(snap.data() as PublicProfile);
+      }
+    },
+    (error) => {
+      console.warn('Own profile live listener warning:', error);
+    },
+  );
+}
+
 export async function fetchCommentsForPost(postId: string): Promise<Comment[]> {
   const path = `posts/${postId}/comments`;
   try {
@@ -794,15 +817,51 @@ export async function fetchCommentsForPost(postId: string): Promise<Comment[]> {
   }
 }
 
+export function subscribeCommentsForPost(
+  postId: string,
+  onUpdate: (comments: Comment[]) => void,
+): () => void {
+  return onSnapshot(
+    query(collection(db, 'posts', postId, 'comments'), where('postId', '==', postId), limit(100)),
+    (snap) => {
+      const rows = snap.docs.map((d) => d.data() as Comment);
+      rows.sort((a, b) => {
+        const ta = (a.createdAt as { seconds?: number })?.seconds ?? Date.now() / 1000;
+        const tb = (b.createdAt as { seconds?: number })?.seconds ?? Date.now() / 1000;
+        return ta - tb;
+      });
+      onUpdate(rows);
+    },
+    (error) => {
+      console.warn('Comments live listener warning:', error);
+    },
+  );
+}
+
 export async function addCommentToPost(params: {
   post: Post;
   actor: PublicProfile;
   content: string;
+  stickerPackId?: string;
+  stickerId?: string;
+  isAdmin?: boolean;
   parentCommentId?: string;
   parentAuthorId?: string;
 }): Promise<Comment> {
   const commentRef = doc(collection(db, 'posts', params.post.id, 'comments'));
   const path = `posts/${params.post.id}/comments/${commentRef.id}`;
+
+  let validatedStickerName = '';
+  if (params.stickerPackId || params.stickerId) {
+    const sticker = getStickerById(params.stickerId);
+    if (!sticker || sticker.packId !== params.stickerPackId) {
+      throw new Error('Selected sticker design is invalid.');
+    }
+    if (!isStickerPackUnlocked(sticker.packId, params.actor, Boolean(params.isAdmin))) {
+      throw new Error('This exclusive sticker pack can only be used after an Admin unlocks it for your account.');
+    }
+    validatedStickerName = sticker.name;
+  }
 
   const payload: Record<string, unknown> = {
     id: commentRef.id,
@@ -818,6 +877,11 @@ export async function addCommentToPost(params: {
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
+
+  if (params.stickerPackId && params.stickerId) {
+    payload.stickerPackId = params.stickerPackId;
+    payload.stickerId = params.stickerId;
+  }
 
   if (params.actor.avatarType === 'custom' && params.actor.customAvatarUrl) {
     payload.authorCustomAvatarUrl = params.actor.customAvatarUrl;
@@ -837,13 +901,17 @@ export async function addCommentToPost(params: {
     });
     await batch.commit();
 
+    const previewSnippet = params.content.trim()
+      ? params.content.trim().slice(0, 80)
+      : `Sent animated sticker: ${validatedStickerName}`;
+
     if (params.parentCommentId && params.parentAuthorId && params.parentAuthorId !== params.actor.userId) {
       await createNotification({
         recipientId: params.parentAuthorId,
         actor: params.actor,
         type: 'reply',
         title: 'New reply to your comment',
-        message: `@${params.actor.username} replied: "${params.content.slice(0, 80)}"`,
+        message: `@${params.actor.username} replied: "${previewSnippet}"`,
         postId: params.post.id,
       });
     } else if (params.post.authorId !== params.actor.userId) {
@@ -852,7 +920,7 @@ export async function addCommentToPost(params: {
         actor: params.actor,
         type: 'comment',
         title: 'New comment on your post',
-        message: `@${params.actor.username} commented: "${params.content.slice(0, 80)}"`,
+        message: `@${params.actor.username} commented: "${previewSnippet}"`,
         postId: params.post.id,
       });
     }
@@ -1476,6 +1544,70 @@ export async function adminFetchAuditLogs(): Promise<AuditLog[]> {
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'auditLogs');
+  }
+}
+
+export async function adminSetUserStickerPacks(params: {
+  targetUser: PublicProfile;
+  unlockedStickerPacks: string[];
+  actor: PublicProfile;
+  toggledPackId?: string;
+}): Promise<string[]> {
+  const path = `publicProfiles/${params.targetUser.userId}`;
+  const validExclusiveIds = new Set(EXCLUSIVE_STICKER_PACKS.map((p) => p.id));
+  const sanitized = Array.from(
+    new Set(params.unlockedStickerPacks.filter((id) => validExclusiveIds.has(id))),
+  ).slice(0, 9);
+
+  try {
+    await updateDoc(doc(db, 'publicProfiles', params.targetUser.userId), {
+      unlockedStickerPacks: sanitized,
+      updatedAt: serverTimestamp(),
+    });
+
+    const toggledPack = params.toggledPackId ? getPackById(params.toggledPackId) : undefined;
+    const isNowGranted = params.toggledPackId ? sanitized.includes(params.toggledPackId) : false;
+
+    await writeAuditLog({
+      actor: params.actor,
+      actorRole: 'EE Admin',
+      action: params.toggledPackId
+        ? isNowGranted
+          ? 'GRANT_STICKER_PACK'
+          : 'REVOKE_STICKER_PACK'
+        : 'UPDATE_STICKER_PACKS',
+      targetType: 'publicProfile',
+      targetId: params.targetUser.userId,
+      details: toggledPack
+        ? `${isNowGranted ? 'Granted' : 'Revoked'} Pack ${toggledPack.number} (${toggledPack.name}) for @${params.targetUser.username}`
+        : `Updated exclusive sticker packs (${sanitized.length}/9) for @${params.targetUser.username}`,
+    });
+
+    if (params.targetUser.userId !== params.actor.userId && isNowGranted && toggledPack) {
+      await createNotification({
+        recipientId: params.targetUser.userId,
+        actor: params.actor,
+        type: 'announcement',
+        title: 'Exclusive Sticker Pack Unlocked!',
+        message: `@${params.actor.username} granted you Pack ${toggledPack.number}: "${toggledPack.name}" (25 animated stickers for comments)!`,
+      });
+    } else if (
+      params.targetUser.userId !== params.actor.userId &&
+      !params.toggledPackId &&
+      sanitized.length > (params.targetUser.unlockedStickerPacks?.length || 0)
+    ) {
+      await createNotification({
+        recipientId: params.targetUser.userId,
+        actor: params.actor,
+        type: 'announcement',
+        title: 'Exclusive Sticker Packs Unlocked!',
+        message: `@${params.actor.username} unlocked ${sanitized.length} exclusive animated sticker packs for your comments!`,
+      });
+    }
+
+    return sanitized;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

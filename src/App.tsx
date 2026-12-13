@@ -54,6 +54,7 @@ import {
   subscribeAnnouncements,
   subscribeApprovedPosts,
   subscribeMyNotifications,
+  subscribeOwnPublicProfile,
   subscribeSystemSettings,
 } from './lib/firestoreService.ts';
 import { DEFAULT_CATEGORIES, DEFAULT_SYSTEM_SETTINGS } from './lib/safety.ts';
@@ -282,12 +283,17 @@ export default function App() {
       setNotifications(liveNotifs);
     });
 
+    const unsubOwnProfile = subscribeOwnPublicProfile(firebaseUser.uid, (liveProfile) => {
+      setProfile(liveProfile);
+    });
+
     return () => {
       unsubPosts();
       unsubAnnouncements();
       unsubNotifications();
+      unsubOwnProfile();
     };
-  }, [firebaseUser, profile, showToast]);
+  }, [firebaseUser, profile?.userId, showToast]);
 
   // Periodic & foreground Service Worker update checks
   useEffect(() => {
@@ -1102,6 +1108,7 @@ export default function App() {
             post={activePost}
             profile={profile}
             settings={settings}
+            isAdmin={isAdmin}
             isAdminOrMod={isAdmin || isModerator}
             reducedMotion={reducedMotion}
             onBack={() => setRoute('feed')}

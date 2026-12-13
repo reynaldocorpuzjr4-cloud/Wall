@@ -7,13 +7,17 @@ import {
   Heart,
   Lock,
   Send,
+  Sticker,
   Trash2,
+  X,
 } from 'lucide-react';
+import type { StickerDesign } from '../data/stickers.ts';
 import {
   addCommentToPost,
   deleteComment,
   editOwnComment,
   fetchCommentsForPost,
+  subscribeCommentsForPost,
   toggleCommentLike,
 } from '../lib/firestoreService.ts';
 import { evaluateContentSafety, formatRelativeTime } from '../lib/safety.ts';
@@ -25,12 +29,15 @@ import {
   type SystemSettings,
 } from '../types/index.ts';
 import { AvatarRenderer } from './AvatarRenderer.tsx';
+import { CommentStickerPicker } from './CommentStickerPicker.tsx';
 import { PostCard } from './PostCard.tsx';
+import { StickerRenderer } from './StickerRenderer.tsx';
 
 interface PostDetailViewProps {
   post: Post;
   profile: PublicProfile;
   settings: SystemSettings;
+  isAdmin?: boolean;
   isAdminOrMod: boolean;
   reducedMotion?: boolean;
   onBack: () => void;
@@ -45,6 +52,7 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
   post,
   profile,
   settings,
+  isAdmin = false,
   isAdminOrMod,
   reducedMotion = false,
   onBack,
@@ -57,6 +65,8 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
   const [newComment, setNewComment] = useState('');
+  const [selectedSticker, setSelectedSticker] = useState<StickerDesign | null>(null);
+  const [showStickerPicker, setShowStickerPicker] = useState(false);
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
@@ -73,8 +83,17 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
       .finally(() => {
         if (active) setLoading(false);
       });
+
+    const unsub = subscribeCommentsForPost(post.id, (liveRows) => {
+      if (active) {
+        setComments(liveRows);
+        setLoading(false);
+      }
+    });
+
     return () => {
       active = false;
+      unsub();
     };
   }, [post.id]);
 
@@ -86,10 +105,20 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
       return;
     }
 
-    const safety = evaluateContentSafety(newComment, settings);
-    if (!safety.allowed) {
-      setError(safety.reason || 'Comment blocked by safety filter.');
+    const trimmed = newComment.trim();
+    if (!trimmed && !selectedSticker) {
+      setError('Write a comment or pick an animated sticker first.');
       return;
+    }
+
+    let cleanedContent = '';
+    if (trimmed) {
+      const safety = evaluateContentSafety(newComment, settings);
+      if (!safety.allowed) {
+        setError(safety.reason || 'Comment blocked by safety filter.');
+        return;
+      }
+      cleanedContent = safety.cleanedText;
     }
 
     setSubmitting(true);
@@ -97,13 +126,18 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
       const created = await addCommentToPost({
         post,
         actor: profile,
-        content: safety.cleanedText,
+        content: cleanedContent,
+        stickerPackId: selectedSticker?.packId,
+        stickerId: selectedSticker?.id,
+        isAdmin,
         parentCommentId: replyTo ? replyTo.id : '',
         parentAuthorId: replyTo ? replyTo.authorId : undefined,
       });
-      setComments((prev) => [...prev, created]);
+      setComments((prev) => (prev.some((c) => c.id === created.id) ? prev : [...prev, created]));
       onPostUpdated({ ...post, commentCount: (post.commentCount || 0) + 1 });
       setNewComment('');
+      setSelectedSticker(null);
+      setShowStickerPicker(false);
       setReplyTo(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to post comment.');
@@ -127,15 +161,24 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
     }
   };
 
-  const handleSaveEdit = async (commentId: string) => {
-    const safety = evaluateContentSafety(editDraft, settings);
-    if (!safety.allowed) {
-      setError(safety.reason || 'Comment blocked by safety filter.');
+  const handleSaveEdit = async (comment: Comment) => {
+    const trimmed = editDraft.trim();
+    if (!trimmed && !comment.stickerId) {
+      setError('Comment text cannot be empty.');
       return;
     }
-    await editOwnComment(post.id, commentId, safety.cleanedText);
+    let cleaned = '';
+    if (trimmed) {
+      const safety = evaluateContentSafety(editDraft, settings);
+      if (!safety.allowed) {
+        setError(safety.reason || 'Comment blocked by safety filter.');
+        return;
+      }
+      cleaned = safety.cleanedText;
+    }
+    await editOwnComment(post.id, comment.id, cleaned);
     setComments((prev) =>
-      prev.map((c) => (c.id === commentId ? { ...c, content: safety.cleanedText } : c)),
+      prev.map((c) => (c.id === comment.id ? { ...c, content: cleaned } : c)),
     );
     setEditingId(null);
     setEditDraft('');
@@ -164,7 +207,7 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
     return (
       <div
         key={comment.id}
-        className={`${isReply ? 'ml-4 sm:ml-10 pt-3 border-t border-slate-100 dark:border-slate-800/80' : 'py-4 border-b border-slate-100 dark:border-slate-800 last:border-b-0'}`}
+        className={`${isReply ? 'ml-4 sm:ml-10 pt-3 border-t border-slate-200/50 dark:border-white/10' : 'py-4 border-b border-slate-200/50 dark:border-white/10 last:border-b-0'}`}
       >
         <div className="flex items-start gap-3">
           <button
@@ -233,6 +276,16 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
               </div>
             </div>
 
+            {comment.stickerId && !comment.isDeleted && (
+              <div className="mt-2 inline-flex flex-col items-start rounded-2xl ee-glass-inset p-2.5">
+                <StickerRenderer
+                  stickerId={comment.stickerId}
+                  size="lg"
+                  animated={!reducedMotion}
+                />
+              </div>
+            )}
+
             {isEditing ? (
               <div className="mt-2 space-y-2">
                 <input
@@ -240,12 +293,12 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
                   maxLength={VALIDATION.COMMENT_MAX}
                   value={editDraft}
                   onChange={(e) => setEditDraft(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+                  className="w-full rounded-xl ee-glass-inset px-3 py-2 text-xs text-slate-900 dark:text-white"
                 />
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => handleSaveEdit(comment.id)}
+                    onClick={() => handleSaveEdit(comment)}
                     className="rounded-lg bg-[#0A192F] dark:bg-amber-400 px-3 py-1 text-xs font-semibold text-white dark:text-slate-950 cursor-pointer"
                   >
                     Save
@@ -260,9 +313,11 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
                 </div>
               </div>
             ) : (
-              <p className="mt-1 text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words">
-                {comment.content}
-              </p>
+              comment.content && (
+                <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words">
+                  {comment.content}
+                </p>
+              )
             )}
 
             <div className="mt-2 flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
@@ -319,13 +374,13 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
       />
 
       {/* Comments Section */}
-      <section className="rounded-2xl ee-glass-card p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between">
+      <section className="rounded-2xl ee-glass-card p-4 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold text-slate-900 dark:text-white">
             Public Comments ({comments.length})
           </h2>
           <span className="text-xs text-slate-600 dark:text-slate-300">
-            All replies display your public username & avatar
+            All replies display your public username, avatar &amp; live stickers
           </span>
         </div>
 
@@ -348,35 +403,103 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
                 </button>
               </div>
             )}
+
             {error && (
               <div className="rounded-xl bg-red-500/15 border border-red-400/30 px-3 py-2 text-xs text-red-700 dark:text-red-300">
                 {error}
               </div>
             )}
-            <div className="flex items-center gap-3">
-              <AvatarRenderer
-                avatarType={profile.avatarType}
-                avatarId={profile.avatarId}
-                customAvatarUrl={profile.customAvatarUrl}
-                customAvatarEffect={profile.customAvatarEffect}
-                size="sm"
-                animated={!reducedMotion}
+
+            {/* Sticker Picker Drawer */}
+            {showStickerPicker && (
+              <CommentStickerPicker
+                profile={profile}
+                isAdmin={isAdmin}
+                reducedMotion={reducedMotion}
+                selectedStickerId={selectedSticker?.id}
+                onSelectSticker={(sticker) => {
+                  setSelectedSticker(sticker);
+                  setShowStickerPicker(false);
+                }}
+                onClose={() => setShowStickerPicker(false)}
               />
+            )}
+
+            {/* Attached Sticker Preview Chip */}
+            {selectedSticker && (
+              <div className="inline-flex items-center gap-3 rounded-2xl ee-glass-card-amber px-3 py-2">
+                <StickerRenderer
+                  sticker={selectedSticker}
+                  size="md"
+                  animated={!reducedMotion}
+                />
+                <div className="text-xs min-w-0">
+                  <div className="font-extrabold text-slate-900 dark:text-white">
+                    {selectedSticker.name}
+                  </div>
+                  <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                    Animated sticker ready to send
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedSticker(null)}
+                  className="min-h-[28px] min-w-[28px] flex items-center justify-center rounded-lg text-slate-500 hover:text-rose-600 hover:bg-white/60 dark:hover:bg-white/10 transition cursor-pointer"
+                  aria-label="Remove sticker"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 sm:gap-3">
+              <div className="hidden sm:block shrink-0">
+                <AvatarRenderer
+                  avatarType={profile.avatarType}
+                  avatarId={profile.avatarId}
+                  customAvatarUrl={profile.customAvatarUrl}
+                  customAvatarEffect={profile.customAvatarEffect}
+                  size="sm"
+                  animated={!reducedMotion}
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowStickerPicker((v) => !v)}
+                className={`min-h-[42px] inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold border transition cursor-pointer shrink-0 ${
+                  showStickerPicker || selectedSticker
+                    ? 'bg-amber-400/25 border-amber-400 text-amber-800 dark:text-amber-300'
+                    : 'ee-glass-inset text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-slate-800/70'
+                }`}
+                title="Choose live animated sticker"
+              >
+                <Sticker className="w-4 h-4" />
+                <span className="hidden sm:inline">Stickers</span>
+              </button>
+
               <input
                 type="text"
                 maxLength={VALIDATION.COMMENT_MAX}
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
-                placeholder={replyTo ? `Reply to @${replyTo.authorUsername}...` : 'Write a respectful public comment...'}
-                className="flex-1 rounded-xl ee-glass-inset px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+                placeholder={
+                  selectedSticker
+                    ? 'Add an optional caption or press Post...'
+                    : replyTo
+                      ? `Reply to @${replyTo.authorUsername}...`
+                      : 'Write a comment or pick a live sticker...'
+                }
+                className="flex-1 min-w-0 rounded-xl ee-glass-inset px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
               />
+
               <button
                 type="submit"
-                disabled={submitting || !newComment.trim()}
-                className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 hover:opacity-90 disabled:opacity-40 transition cursor-pointer"
+                disabled={submitting || (!newComment.trim() && !selectedSticker)}
+                className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-[#0A192F] dark:bg-amber-400 px-3.5 sm:px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 hover:opacity-90 disabled:opacity-40 transition cursor-pointer shrink-0"
               >
                 <Send className="w-3.5 h-3.5" />
-                Post
+                <span>Post</span>
               </button>
             </div>
           </form>
@@ -386,7 +509,7 @@ export const PostDetailView: React.FC<PostDetailViewProps> = ({
           <div className="py-8 text-center text-xs text-slate-400">Loading comments...</div>
         ) : topLevel.length === 0 ? (
           <div className="py-8 text-center text-xs text-slate-500">
-            No comments yet. Start the discussion!
+            No comments yet. Start the discussion with text or an animated sticker!
           </div>
         ) : (
           <div>{topLevel.map((c) => renderCommentNode(c, false))}</div>

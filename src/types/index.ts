@@ -53,6 +53,7 @@ export interface PublicProfile {
   totalComments: number;
   totalReactions: number;
   notificationPrefs?: NotificationPreferences;
+  unlockedStickerPacks?: string[];
   createdAt: Timestamp | Date;
   updatedAt: Timestamp | Date;
 }
@@ -121,6 +122,8 @@ export interface Comment {
   authorCustomAvatarUrl?: string;
   authorCustomAvatarEffect?: CustomAvatarEffect;
   content: string;
+  stickerPackId?: string;
+  stickerId?: string;
   likeCount: number;
   isDeleted: boolean;
   createdAt: Timestamp | Date;
